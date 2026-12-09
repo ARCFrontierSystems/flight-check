@@ -2,7 +2,9 @@
 
 All notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.3] — 2026-12-09
+
+Easier to ask about your project, and clearer install steps.
 
 - **Ask about your project in plain words.** Claude now uses `/flight-check:status` on its own when you ask, for example, "is my project ready to release?". It only reads Flight Check's records, as before.
 - **Install steps start with Claude Code.** The README quick start and `docs/installation.md` now say how to install Claude Code when the `claude` command is not found.
