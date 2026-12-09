@@ -64,6 +64,24 @@ class InstantCheckTests(unittest.TestCase):
         self.write("src/app.py", 'OTHER = "%s"\n' % FAKE_KEY)
         self.assertIsNone(hook("post-edit", payload))
 
+    def test_post_edit_reads_codex_apply_patch(self):
+        self.write("src/app.py", 'KEY = "%s"\n' % FAKE_KEY)
+        self.write("src/web.py", "app.run(debug=True)\n")
+        patch = ("*** Begin Patch\n*** Update File: src/app.py\n@@\n+x = 1\n*** Add File: src/web.py\n+app.run()\n"
+                 "*** Delete File: src/old.py\n*** End Patch\n")
+        payload = {"tool_name": "apply_patch", "tool_input": {"command": patch}, "cwd": self.root}
+        self.assertEqual(watch.edited_paths(payload), ["src/app.py", "src/web.py"])
+        self.assertEqual(watch.edited_paths({"tool_name": "apply_patch", "tool_input": {"command": ["apply_patch", patch]}}),
+                         ["src/app.py", "src/web.py"])
+        self.assertEqual(watch.edited_paths({"tool_name": "Bash", "tool_input": {"command": patch}}), [])
+        run_cli("watch", "on", "--root", self.root)
+        text = hook("post-edit", payload)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("src/app.py, src/web.py", text)
+        self.assertIn("Line 1 of src/app.py", text)
+        self.assertIn("src/web.py: ", text)
+        self.assertNotIn(FAKE_KEY, text)
+        self.assertIsNone(hook("post-edit", payload))  # each warning once
+
 
 class WatchProjectTests(ProjectTestCase):
     def test_stop_suggests_a_paid_check_once_per_set_of_changes(self):

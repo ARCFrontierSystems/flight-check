@@ -67,6 +67,8 @@ claude plugin install flight-check@arc-frontier-systems
 
 Or inside a Claude Code session: `/plugin marketplace add ARCFrontierSystems/flight-check`, then `/plugin install flight-check@arc-frontier-systems`. To try Flight Check without installing it, clone this repository and start Claude Code with `claude --plugin-dir ./plugins/flight-check`. See [docs/installation.md](docs/installation.md) for team setup, updates, and removal.
 
+Flight Check also installs in OpenAI Codex (`codex plugin marketplace add ARCFrontierSystems/flight-check`, then `/plugins`). Codex support is new and not yet measured; see [docs/codex.md](docs/codex.md).
+
 ## Use
 
 | Command | What it does |

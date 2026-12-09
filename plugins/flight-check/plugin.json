@@ -1,0 +1,40 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flight-check",
+  "version": "1.0.3",
+  "description": "Evidence-first ship-readiness audit for any software project: security, privacy, legal/business risk, compliance readiness, accessibility, reliability, and production readiness. Includes a Legal Review Assistant that prepares an Attorney Review Packet (PDF).",
+  "author": {
+    "name": "ARC Frontier Systems"
+  },
+  "homepage": "https://github.com/ARCFrontierSystems/flight-check",
+  "repository": "https://github.com/ARCFrontierSystems/flight-check",
+  "license": "Apache-2.0",
+  "keywords": [
+    "audit",
+    "security",
+    "privacy",
+    "compliance-readiness",
+    "accessibility",
+    "production-readiness",
+    "ship-readiness",
+    "legal-review"
+  ],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "onboardingSkill": "./skills/start/SKILL.md",
+      "interface": {
+        "displayName": "Flight Check",
+        "shortDescription": "Evidence-first ship-readiness audits for your project",
+        "longDescription": "Checks a project for security, privacy, legal and business risk, compliance readiness, accessibility, reliability, and production readiness, and gives a plain-English release decision. It finds and documents risks; it does not certify security or legal compliance and is not legal advice.",
+        "developerName": "ARC Frontier Systems",
+        "category": "Productivity",
+        "websiteURL": "https://github.com/ARCFrontierSystems/flight-check",
+        "defaultPrompt": [
+          "How do I use Flight Check?",
+          "Is my project ready to release?"
+        ]
+      }
+    }
+  }
+}

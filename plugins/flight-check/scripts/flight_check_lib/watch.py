@@ -214,31 +214,56 @@ def _key(*parts):
     return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
-def post_edit(payload, now_iso):
+_PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Move to): (.+?)\s*$", re.M)
+MAX_PATCH_FILES = 20
+
+
+def edited_paths(payload):
+    """The files an edit tool wrote: Claude Code's Edit and Write give file_path; Codex's apply_patch gives the patch
+    text in command, with one "*** Add File:", "*** Update File:", or "*** Move to:" line per written file."""
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
-    if not isinstance(path, str) or not path:
-        return None
-    root = find_root(os.path.dirname(path) if os.path.isabs(path) else payload.get("cwd") or ".")
-    if not root:
-        return None
-    issues = check_file(root, path)
-    cfg = load_config(root) or {}
-    warned = list(cfg.get("warned") or [])
-    rel = os.path.relpath(os.path.realpath(path if os.path.isabs(path) else os.path.join(root, path)),
-                          os.path.realpath(root)).replace(os.sep, "/")
-    fresh = []
-    for i in issues:
-        k = _key(rel, i["kind"], str(i["line"]))
-        if k not in warned:
-            fresh.append(i)
-            warned.append(k)
-    if not fresh:
+    if isinstance(path, str) and path:
+        return [path]
+    patch = tool_input.get("command") if payload.get("tool_name") == "apply_patch" else None
+    if isinstance(patch, list):
+        patch = next((a for a in patch if isinstance(a, str) and "*** Begin Patch" in a), None)
+    if not isinstance(patch, str):
+        return []
+    paths = []
+    for m in _PATCH_FILE.finditer(patch):
+        if m.group(1) not in paths:
+            paths.append(m.group(1))
+    return paths[:MAX_PATCH_FILES]
+
+
+def post_edit(payload, now_iso):
+    cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
+    found, root, cfg, warned = [], None, None, None
+    for path in edited_paths(payload):
+        if not os.path.isabs(path):
+            path = os.path.join(cwd, path)
+        file_root = find_root(os.path.dirname(path))
+        if not file_root:
+            continue
+        if root is None:
+            root, cfg = file_root, load_config(file_root) or {}
+            warned = list(cfg.get("warned") or [])
+        elif file_root != root:
+            continue
+        rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace(os.sep, "/")
+        for i in check_file(root, path):
+            k = _key(rel, i["kind"], str(i["line"]))
+            if k not in warned:
+                found.append((rel, i))
+                warned.append(k)
+    if not found:
         return None
     cfg["warned"] = warned[-MAX_WARNED:]
     _save(root, WATCH, cfg)
-    lines = ["Flight Check watch mode checked %s after this edit (automated note, not from the user):" % rel]
-    lines += ["- %s Fix: %s" % (i["problem"], i["fix"]) for i in fresh]
+    files = sorted({rel for rel, _ in found})
+    lines = ["Flight Check watch mode checked %s after this edit (automated note, not from the user):" % ", ".join(files)]
+    lines += ["- %s%s Fix: %s" % ("" if len(files) == 1 else rel + ": ", i["problem"], i["fix"]) for rel, i in found]
     lines.append("Tell the user right away, in plain English and in a sentence or two per item. Never repeat a secret's "
                  "value. Offer to fix what you can and ask once before changing anything.")
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n".join(lines)}}

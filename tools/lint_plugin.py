@@ -203,6 +203,42 @@ def check_hooks():
                 % (event, HOOK_COMMAND % name))
 
 
+def check_codex(manifest, market):
+    """The Codex packaging (root plugin.json, .agents/plugins/marketplace.json, skills/*/agents/openai.yaml) must agree
+    with the Claude Code packaging, and must add nothing beyond hooks, presentation, and the onboarding skill."""
+    portable = json.load(open(os.path.join(PLUGIN, "plugin.json"), encoding="utf-8"))
+    for key in ("name", "version", "description", "license"):
+        if portable.get(key) != manifest.get(key):
+            err("codex", "plugin.json %s differs from .claude-plugin/plugin.json" % key)
+    openai = (portable.get("extensions") or {}).get("com.openai") or {}
+    if set(openai) - {"hooks", "onboardingSkill", "interface"}:
+        err("codex", "plugin.json extensions.com.openai may declare only hooks, onboardingSkill, and interface")
+    if openai.get("hooks") != "./hooks/hooks.json":
+        err("codex", "plugin.json must point Codex at ./hooks/hooks.json")
+    if not os.path.isfile(os.path.join(PLUGIN, (openai.get("onboardingSkill") or "").lstrip("./"))):
+        err("codex", "plugin.json onboardingSkill must be a packaged SKILL.md")
+    if os.path.exists(os.path.join(PLUGIN, ".codex-plugin")) or os.path.exists(os.path.join(PLUGIN, "mcp.json")):
+        err("codex", "the plugin must not contain .codex-plugin/ or mcp.json")
+    codex_market = json.load(open(os.path.join(REPO, ".agents", "plugins", "marketplace.json"), encoding="utf-8"))
+    if codex_market.get("name") != market.get("name"):
+        err("codex", ".agents/plugins/marketplace.json name differs from .claude-plugin/marketplace.json")
+    if [(e["name"], e["source"]["path"]) for e in codex_market["plugins"]] != \
+            [(e["name"], e["source"]) for e in market["plugins"]]:
+        err("codex", ".agents/plugins/marketplace.json must list the same plugins and paths as the Claude marketplace")
+    skills_dir = os.path.join(PLUGIN, "skills")
+    for name in sorted(os.listdir(skills_dir)):
+        meta = os.path.join(skills_dir, name, "agents", "openai.yaml")
+        if not os.path.isfile(meta):
+            err("codex", "skills/%s/agents/openai.yaml is missing" % name)
+            continue
+        text = open(meta, encoding="utf-8").read()
+        want = "true" if name in MODEL_INVOCABLE_SKILLS else "false"
+        if not re.search(r"^policy:\n  allow_implicit_invocation: %s$" % want, text, re.M):
+            err("codex", "skills/%s/agents/openai.yaml must set allow_implicit_invocation: %s" % (name, want))
+        if re.search(r"^(dependencies|interface):", text, re.M):
+            err("codex", "skills/%s/agents/openai.yaml must not declare dependencies or interface" % name)
+
+
 def check_surface():
     check_hooks()
     for forbidden in ("bin", ".mcp.json", "package.json", "node_modules", ".lsp.json"):
@@ -335,6 +371,7 @@ def check_consistency():
         src = entry["source"]
         if isinstance(src, str) and not os.path.isdir(os.path.join(REPO, src)):
             err("consistency", "marketplace source %s does not exist" % src)
+    check_codex(manifest, market)
     agents_dir = os.path.join(PLUGIN, "agents")
     if os.path.isdir(agents_dir) and os.listdir(agents_dir):
         for agent in {d["agent"] for d in catalog.domains()} | {"inventory", "verifier"}:

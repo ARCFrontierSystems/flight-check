@@ -8,6 +8,7 @@ Block sources:
     domain-choice             tools/agent-blocks/domain-choice.md plus the domain ids (domain agents and the verifier)
     domain-output-contract    tools/agent-blocks/domain-output-contract.md (domain agents)
     controls                  generated per domain agent from references/required-controls.json
+    codex-host                tools/agent-blocks/codex-host.md (every skill)
 
 Usage: python3 tools/sync_agents.py          rewrite agent files
        python3 tools/sync_agents.py --check  exit 1 if any agent file is out of date
@@ -21,6 +22,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PLUGIN = os.path.join(REPO, "plugins", "flight-check")
 AGENTS = os.path.join(PLUGIN, "agents")
+SKILLS = os.path.join(PLUGIN, "skills")
 BLOCKS = os.path.join(REPO, "tools", "agent-blocks")
 BLOCK_RE = re.compile(r"(<!-- BEGIN GENERATED: ([a-z-]+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
 
@@ -90,6 +92,21 @@ def sync(check):
         new = BLOCK_RE.sub(lambda m: m.group(1) + blocks[m.group(2)] + m.group(4), text)
         if new != text:
             stale.append("%s: generated blocks are out of date" % fn)
+            if not check:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(new)
+    for name in sorted(os.listdir(SKILLS)) if os.path.isdir(SKILLS) else []:
+        path = os.path.join(SKILLS, name, "SKILL.md")
+        if not os.path.isfile(path):
+            continue
+        text = load(path)
+        blocks = {"codex-host": load(os.path.join(BLOCKS, "codex-host.md"))}
+        if {m.group(2) for m in BLOCK_RE.finditer(text)} != set(blocks):
+            stale.append("skills/%s/SKILL.md: missing blocks %s" % (name, sorted(blocks)))
+            continue
+        new = BLOCK_RE.sub(lambda m: m.group(1) + blocks[m.group(2)] + m.group(4), text)
+        if new != text:
+            stale.append("skills/%s/SKILL.md: generated blocks are out of date" % name)
             if not check:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(new)

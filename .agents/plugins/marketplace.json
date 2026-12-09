@@ -1,0 +1,20 @@
+{
+  "name": "arc-frontier-systems",
+  "interface": {
+    "displayName": "ARC Frontier Systems"
+  },
+  "plugins": [
+    {
+      "name": "flight-check",
+      "source": {
+        "source": "local",
+        "path": "./plugins/flight-check"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
