@@ -2,7 +2,6 @@
 name: status
 description: Answer questions about the project from Flight Check's records, in plain English: is it ready to release, what is wrong and how to fix it, what changed, open risks, requirements, decisions, legal questions. Use when the user asks what Flight Check found or what their project still needs. Changes nothing.
 argument-hint: "[question, e.g. \"what does my project still need?\"] [--out DIR]"
-disable-model-invocation: true
 allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py status *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py changes *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py ledger show *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py release-check *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py sarif *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py later *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py settings *)
 disallowed-tools: WebFetch, WebSearch, Edit, Write, NotebookEdit, Skill, Agent
 ---

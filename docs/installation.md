@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Claude Code with plugin support. Flight Check was developed and tested with Claude Code 2.1.289 and uses agent settings introduced in 2.1.271.
+- Claude Code with plugin support. If the `claude` command is not found, install Claude Code first: `curl -fsSL https://claude.ai/install.sh | bash` (macOS, Linux, WSL), or `brew install --cask claude-code` with Homebrew. Then open a new terminal window and check that `claude --version` works; if it is still not found, add `~/.local/bin` to your PATH (see Claude Code's setup guide). Flight Check was developed and tested with Claude Code 2.1.289 and uses agent settings introduced in 2.1.271.
 - Python 3.9 or newer, available as `python3`. Flight Check's script uses only the standard library. On Windows, make sure `python3` resolves, for example through the Python launcher or an alias; otherwise Flight Check reports that its deterministic checks could not run.
 
 ## Personal use (all projects on your machine)
