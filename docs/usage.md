@@ -191,7 +191,7 @@ Each finalized audit records the hashes of the files every conclusion cites, and
 
 ### Status and reports
 
-`/flight-check:status [question]` answers questions such as "what does my project still need?", "what changed since the last audit?", "which requirements are not verified?", "are there legal issues I should review?", or "show me the history of FC-0003" from Flight Check's records. It only reads: for an audit, a fix, a packet, or a decision, it tells you which command to run.
+`/flight-check:status [question]` answers questions such as "what does my project still need?", "what changed since the last audit?", "which requirements are not verified?", "are there legal issues I should review?", or "show me the history of FC-0003" from Flight Check's records. You can also just ask Claude, for example "is my project ready to release?", and it uses this command on its own. It only reads: for an audit, a fix, a packet, or a decision, it tells you which command to run.
 
 The commands behind it, which you can also run directly:
 
