@@ -2,6 +2,10 @@
 
 All notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- **OpenAI Codex support (new, not yet measured).** Flight Check now installs as a Codex plugin from the same repository. Skills carry Codex instructions, watch mode reads Codex `apply_patch` edits, and audits recommend a read-only Codex sandbox. See `docs/codex.md` for how Codex differs from Claude Code.
+
 ## [1.0.3] — 2026-12-09
 
 Easier to ask about your project, and clearer install steps.
