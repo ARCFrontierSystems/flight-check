@@ -44,9 +44,10 @@ It examines security, privacy, legal/business risk, compliance readiness, access
 
 ## Quick start
 
-1. **Install** (in a terminal): `claude plugin marketplace add ARCFrontierSystems/flight-check`, then `claude plugin install flight-check@arc-frontier-systems`.
-2. **Check your project:** open Claude Code in your project and type `/flight-check:audit`. It tells you the cost before it starts, typically $2–5 for a first check, and less after that, because only what changed is re-checked.
-3. **Follow the plain-English next steps.** Say "fix it" and Claude fixes what it can after asking once; Flight Check explains what only you can do. Not sure what to do? Ask "how do I use Flight Check?" anytime.
+1. **Install Claude Code** (in a terminal), if you don't have it yet: `curl -fsSL https://claude.ai/install.sh | bash`, or `brew install --cask claude-code` with Homebrew. Then open a new terminal window and check that `claude --version` works. If it says `command not found`, add `~/.local/bin` to your PATH (see Claude Code's setup guide) or close and reopen the terminal.
+2. **Install Flight Check** (in a terminal): `claude plugin marketplace add ARCFrontierSystems/flight-check`, then `claude plugin install flight-check@arc-frontier-systems`.
+3. **Check your project:** open Claude Code in your project and type `/flight-check:audit`. It tells you the cost before it starts, typically $2–5 for a first check, and less after that, because only what changed is re-checked.
+4. **Follow the plain-English next steps.** Say "fix it" and Claude fixes what it can after asking once; Flight Check explains what only you can do. Not sure what to do? Ask "how do I use Flight Check?" anytime.
 
 Optional: `/flight-check:watch on` checks each file Claude edits for common mistakes as you work, free.
 
