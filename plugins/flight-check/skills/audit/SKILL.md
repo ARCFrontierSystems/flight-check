@@ -122,8 +122,11 @@ Extract the JSON object from its reply and write it unchanged to `<run_dir>/inve
 | `flight-check:ai` | ai-llm |
 | `flight-check:a11y` | accessibility |
 | `flight-check:governance` | legal-business, compliance-readiness, documentation |
+| `flight-check:stores` | app-store-apple, google-play (only those marked `yes`) |
 
 Launch every agent that has at least one domain whose inventory applicability is `yes` or `unknown` (restricted to `--domains` when given). **Owner overrides** from `project_records.applicability_overrides` adjust this: a domain the owner declared `applicable` needs its agent even when the inventory marked it `no`; a domain the owner declared `not_applicable` needs no agent when the inventory marked it `unknown`, but still does when the inventory marked it `yes` (Flight Check then reports the conflict). **With `--changed` (or `--recheck`) and `scope.mode` `changed`,** launch only the agents in `scope.agents`, plus any agent with a domain that the new inventory marks `yes` or `unknown` and that is not in `scope.carried_forward_domains`. Give each agent you launch all of its domains as usual, including any in `scope.carried_forward_domains`: an agent reading the code anyway reassesses them at little extra cost, and a reassessed domain replaces the carried-forward one. Never launch an agent whose domains are all carried forward; Flight Check checks those mechanically. Launch them **in one message with multiple Agent tool calls** so they run in parallel, then wait for all of them. Skip an agent only when inventory marked all of its domains `no`; Flight Check then records those domains as NOT_APPLICABLE using the inventory's evidence.
+
+**App store domains are the exception.** `app-store-apple` and `google-play` count only when the inventory marks them `yes` or the owner declared them `applicable`; `unknown` counts as not applicable for them, in every mode, `scope.agents` included. Launch `flight-check:stores` only when at least one of them counts, and give it only the store domains that count (an iOS-only app gets only `app-store-apple`; a website gets no store agent). Flight Check enforces this when it assembles the results: store findings for a store the project does not target are set aside as "platform not targeted".
 
 Delegation prompt for each agent:
 

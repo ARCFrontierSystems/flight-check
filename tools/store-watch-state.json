@@ -1,0 +1,10 @@
+{
+  "signals": {
+    "apple-review-guidelines": "October 16, 2026",
+    "play-account-deletion": "sha256:c8fee005db091f57a57cc9b4650efeb0e20c58042915f04bf4a9cafc6b7190fb",
+    "play-payments": "sha256:3d8024bf1397f38eabd089269603c5f104bf0eafbc7fcd00d6ac76dadda1b4f5",
+    "play-target-api": "August 31 2026: API level 36",
+    "play-ugc": "sha256:a24b4bd044ec0f583139eb74329aa72f3a3611b8d3dc4f805ee60832ebd0a93a",
+    "play-user-data": "sha256:f68aeb6daa4c20038d3f1065a560f38d5cd1756b8ec0beae2c38e90d98cb895a"
+  }
+}

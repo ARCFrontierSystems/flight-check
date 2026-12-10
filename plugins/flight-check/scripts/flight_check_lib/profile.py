@@ -217,7 +217,11 @@ def _merge_applicability(project, inventory, root, now_iso, run_id, cache, cover
         refs = evidence_refs(app.get("evidence"), root, now_iso, run_id, cache)
         classification = _CLASS[app["applicable"]]
         reasoning = textsafety.redact(app.get("rationale") or "")[0][:2000] or "No rationale given."
-        if classification == "not_applicable" and not any(r["kind"] == "absence" for r in refs):
+        if domain in catalog.platform_domains() and classification != "applicable":
+            # A store domain applies only on evidence of an app build for that store (see assemble's platform gate).
+            classification = "not_applicable"
+            reasoning = ("No app build for this store was found, so its store checks do not apply. " + reasoning)[:2000]
+        elif classification == "not_applicable" and not any(r["kind"] == "absence" for r in refs):
             classification = "uncertain"
             reasoning = ("Marked not applicable without evidence of what was searched, so treated as uncertain. "
                          + reasoning)[:2000]

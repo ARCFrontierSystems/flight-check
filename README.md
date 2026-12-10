@@ -14,12 +14,13 @@ It examines security, privacy, legal/business risk, compliance readiness, access
 
 - **Speaks plain English.** It tells you what is wrong, why it matters, and what to do next. Claude fixes what it can after asking you once, and explains exactly what only you can do. You are never stuck: fix it now, have it remind you later, accept the risk for this release, or mark it as not a real problem.
 - **Works alongside you (watch mode, optional).** Turn it on with `/flight-check:watch on`. After each file Claude edits, free instant checks catch common mistakes such as a password written into the code. When changes pile up in sensitive code, it suggests a quick check of them and says what it costs. When you come back, it reminds you of open items.
-- **Audits 19 domains:**
+- **Audits up to 21 domains:**
   - application security, authentication, authorization, data protection, privacy (including retention and deletion)
   - payments/subscriptions, third-party services, dependencies/supply chain, IP/assets
   - infrastructure/deployment, reliability/recovery, operational readiness, production readiness, testing
   - AI/LLM risks, accessibility
   - legal/business risk, compliance readiness, documentation consistency
+  - app store readiness for Apple App Store and Google Play, only for the stores the project builds an app for ([docs/app-stores.md](docs/app-stores.md))
 - **Requires evidence.** Every finding cites files and line ranges with quotes, and Flight Check mechanically checks each quote against the file. Before reporting a problem, Flight Check searches for evidence that it is already mitigated. A separate verifier re-checks every finding and can confirm, downgrade, merge, or reject it.
 - **Reports what works, too.** Positive controls are listed with evidence, so the report is not a list of complaints.
 - **Fails safe.** A control Flight Check cannot establish is marked UNVERIFIED, never "passed".

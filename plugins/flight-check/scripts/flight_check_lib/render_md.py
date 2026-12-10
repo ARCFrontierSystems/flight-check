@@ -32,6 +32,8 @@ SPEC_SECTIONS = [
     ("21", "IP / Asset Risks", "ip-assets"),
     ("22", "Documentation Consistency", "documentation"),
     ("23", "Testing", "testing"),
+    ("23a", "Apple App Store Readiness", "app-store-apple"),
+    ("23b", "Google Play Readiness", "google-play"),
     ("24", "Positive Controls", None),
     ("25", "Unverified Areas", None),
     ("26", "Missing Evidence", None),
@@ -289,6 +291,12 @@ def render(final, summary):
                         group = [f for f in legal if f["legal"]["classification"] == cls]
                         if group:
                             out.append("- **%s:** %s" % (cls, ", ".join("%s (%s)" % (f["id"], md(f["title"])) for f in group)))
+                    out.append("")
+            for s in final.get("store_rules") or []:
+                if s["domain"] == domain:
+                    out.append("Store rules last compared with the store's pages on %s%s. These are things to check before "
+                               "submission, not a prediction of the store's review; the store's current rules decide (%s)."
+                               % (s["reviewed_on"], " (possibly out of date)" if s["stale"] else "", s["sources"][0]))
                     out.append("")
             out.extend(_domain_section(final, domain))
         elif num == "24":

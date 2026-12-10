@@ -53,6 +53,7 @@ class WorkflowTests(unittest.TestCase):
         part["data_map"] = [row, dict(row), bad]  # a repeat (as from a second pass) and a row whose quote does not match
         _, res, final = self.audit(T[0], [part])
         self.assertEqual([r["data"] for r in final["data_map"]], ["note text"])
+        self.assertEqual(final["store_rules"], [])  # the fixture builds no mobile app, so no store rules apply
         self.assertTrue(any("data map row" in w for w in final["validation"]["warnings"]))
         d = self.ok("report", "--view", "data-map", "--root", self.root, "--format", "json")["data"]
         self.assertEqual((d["run_id"], len(d["rows"])), (final["run"]["run_id"], 1))

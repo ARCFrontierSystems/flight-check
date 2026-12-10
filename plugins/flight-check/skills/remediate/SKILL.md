@@ -56,7 +56,7 @@ This step verifies the fixes; do not skip it.
 
 1. **Start a run:** `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run --base <root>/.flight-check/runs --root <root> --suffix reaudit --inventory-from <previous run_dir>`
 2. **Write `run.json`** as in an audit, with `"mode": "re-audit"` and `"remediation_targets": ["<ID>", ...]`.
-3. **Re-audit the affected domains.** Launch, in one message, every Flight Check domain agent whose domains contain the remediated findings: `flight-check:appsec`, `flight-check:data`, `flight-check:payments`, `flight-check:supply-chain`, `flight-check:platform`, `flight-check:testing`, `flight-check:ai`, `flight-check:a11y`, or `flight-check:governance`. Use this prompt:
+3. **Re-audit the affected domains.** Launch, in one message, every Flight Check domain agent whose domains contain the remediated findings: `flight-check:appsec`, `flight-check:data`, `flight-check:payments`, `flight-check:supply-chain`, `flight-check:platform`, `flight-check:testing`, `flight-check:ai`, `flight-check:a11y`, `flight-check:governance`, or `flight-check:stores` (give it only the store domains of the remediated findings). Use this prompt:
 
    > Audit root: `<absolute root>`. Run `<run_id>`, mode `re-audit`, trust tier `own`. Your agent name (use it as `"agent"`): `<short name>`. Your domains: `<domains>`. Inventory: `<previous inventory items and applicability for your domains, as JSON>`. Project context: `<as before>`. Imported evidence: `<as before>`. Re-audit focus: these findings were remediated; examine the whole domain again and pay particular attention to them: `<ID, title, evidence locations, remediation note>`. Return only the JSON object described in your instructions.
 

@@ -4,6 +4,8 @@ It shows the latest ship decision in plain words, open issues by area, what was 
 reads Flight Check's records; it adds no judgement of its own and is not a certification or legal advice.
 """
 
+import datetime
+
 from . import catalog, constants, legal, plain
 from .render_md import md
 
@@ -44,8 +46,16 @@ def build(st, readiness, applicable):
                          for e in fixed[:MAX_FIXED]],
         "accepted_risks": sum(1 for e in entries if e["status"] == "ACCEPTED_RISK"),
         "legal_questions": len(legal.open_items(regs)) if regs else 0,
+        "store_notes": [_store_note(s) for s in catalog.store_rules_status(datetime.date.today())
+                        if s["domain"] in applicable],
         "scope": SCOPE,
     }
+
+
+def _store_note(s):
+    return ("%s checks use the store's rules as Flight Check last compared them on %s%s. They are things to check before "
+            "submitting, not a prediction of the store's review." % (
+                s["name"], s["reviewed_on"], " (possibly out of date: check the store's current rules)" if s["stale"] else ""))
 
 
 def _area_status(a):
@@ -75,14 +85,14 @@ def render_markdown(doc):
             "- Issues fixed and confirmed: %d" % d["fixed_total"]]
     out += ["  - %s (%s)" % (md(f["title"]), md(f["area"])) for f in d["fixed_recent"]]
     out += ["- Risks the team chose to accept: %d" % d["accepted_risks"],
-            "- Questions waiting for legal or business review: %d" % d["legal_questions"],
-            "", "_%s_" % d["scope"], ""]
+            "- Questions waiting for legal or business review: %d" % d["legal_questions"], ""]
+    out += ["_%s_" % md(n) for n in d.get("store_notes") or []]
+    out += ["", "_%s_" % d["scope"], ""] if d.get("store_notes") else ["_%s_" % d["scope"], ""]
     return "\n".join(out)
 
 
 def render_pdf(doc, page_size="letter"):
     from . import pdf
-    import datetime
     d, proj = doc["data"], doc["project"]
     dec = d["decision"]
     created = datetime.datetime.strptime(doc["generated_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
@@ -101,5 +111,7 @@ def render_pdf(doc, page_size="letter"):
               + ["Fixed: %s (%s)" % (f["title"], f["area"]) for f in d["fixed_recent"]]
               + ["Risks the team chose to accept: %d" % d["accepted_risks"],
                  "Questions waiting for legal or business review: %d" % d["legal_questions"]])
+    for n in d.get("store_notes") or []:
+        p.paragraph(n, size=8.5, gray=0.35)
     p.paragraph(d["scope"], size=8.5, gray=0.35)
     return p.to_bytes()
