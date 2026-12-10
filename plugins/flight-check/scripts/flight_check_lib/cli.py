@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from . import VERSION, catalog, constants, estimate, finalize, freshness, gate, ledger, legal, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
+from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, ledger, legal, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
 from .jsonio import InputError, dump_json, load_json, write_bytes, write_text
 
 
@@ -1175,12 +1175,13 @@ def _report_file(state_dir, name, suffix):
 
 def _emit_view(args, doc, state_dir):
     if args.format == "pdf":
-        if doc["view"] != "summary" or not getattr(args, "out", None):
-            return _fail("--format pdf works only with --view summary and --out NAME.pdf")
+        renderer = {"summary": summary.render_pdf, "data-map": datamap.render_pdf}.get(doc["view"])
+        if not renderer or not getattr(args, "out", None):
+            return _fail("--format pdf works only with --view summary or data-map, and --out NAME.pdf")
         out, error = _report_file(state_dir, args.out, ".pdf")
         if error:
             return _fail(error)
-        write_bytes(out, summary.render_pdf(doc, page_size="a4" if getattr(args, "a4", False) else "letter"))
+        write_bytes(out, renderer(doc, page_size="a4" if getattr(args, "a4", False) else "letter"))
         _print({"ok": True, "view": doc["view"], "written": out})
         return 0
     text = status.render_markdown(doc) if args.format == "md" else None
@@ -1483,7 +1484,7 @@ def build_parser():
     s.add_argument("--root")
     s.add_argument("--state-dir")
     s.add_argument("--format", choices=("md", "json", "pdf"), default="md",
-                   help="pdf: a one-page PDF of --view summary (needs --out NAME.pdf)")
+                   help="pdf: a PDF of --view summary or data-map (needs --out NAME.pdf)")
     s.add_argument("--out", help="file name (.md, .json, or .pdf to match --format) to write under <state dir>/reports/ instead of printing")
     s.add_argument("--a4", action="store_true", help="A4 paper for --format pdf (default: US Letter)")
     s.add_argument("--now")

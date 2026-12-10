@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import helpers  # noqa: E402
 from flight_check_lib import catalog, constants  # noqa: E402
 from test_state import run_cli  # noqa: E402
+from test_status import run_text  # noqa: E402
 
 T = ["2026-10-13T%02d:00:00Z" % h for h in range(8, 20)]
 POLICY = ("# Privacy\n\nWhen you delete your account we mark it deleted; an administrator removes the data on request.\n"
@@ -41,6 +42,34 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(code, (0, 2, 3, 4, 5), res)
         with open(os.path.join(start["run_dir"], "audit.final.json")) as fh:
             return start, res, json.load(fh)
+
+    def test_data_map_from_audit(self):
+        part = helpers.all_controls_resolved(helpers.base_part())
+        row = {"category": "user-content", "data": "note text", "stored_in": ["notes table (SQLite)"],
+               "evidence": [{"kind": "code", "path": "src/store.py", "start_line": 7, "end_line": 7,
+                             "quote": "return conn.execute(\"SELECT body FROM notes WHERE id = ?\", (note_id,)).fetchone()"}]}
+        bad = dict(row, category="contact", data="email address",
+                   evidence=[dict(row["evidence"][0], quote="email = request.form['email']")])
+        part["data_map"] = [row, dict(row), bad]  # a repeat (as from a second pass) and a row whose quote does not match
+        _, res, final = self.audit(T[0], [part])
+        self.assertEqual([r["data"] for r in final["data_map"]], ["note text"])
+        self.assertTrue(any("data map row" in w for w in final["validation"]["warnings"]))
+        d = self.ok("report", "--view", "data-map", "--root", self.root, "--format", "json")["data"]
+        self.assertEqual((d["run_id"], len(d["rows"])), (final["run"]["run_id"], 1))
+        self.assertEqual(d["rows"][0]["category_label"], "Content users create")
+        self.assertEqual(d["rows"][0]["evidence"], ["src/store.py:7"])
+        self.assertIn("not legal advice", d["scope"])
+        code, text = run_text("report", "--view", "data-map", "--root", self.root)
+        self.assertEqual(code, 0)
+        self.assertIn("| Content users create | note text |", text)
+        out = self.ok("report", "--view", "data-map", "--root", self.root, "--format", "pdf", "--out", "data-map.pdf")
+        with open(out["written"], "rb") as fh:
+            self.assertEqual(fh.read(5), b"%PDF-")
+        # A later audit that did not rebuild the map (privacy carried forward) still shows the last one.
+        with open(os.path.join(self.root, "src", "store.py"), "a") as fh:
+            fh.write("\n# touched\n")
+        d = self.ok("report", "--view", "data-map", "--root", self.root, "--format", "json")["data"]
+        self.assertIn("may be out of date", d["note"])
 
     def test_baseline_records_change_reassess_report(self):
         # 1-5. Baseline audit: profile, applicability, findings, state.

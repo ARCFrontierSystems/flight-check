@@ -157,6 +157,19 @@ def finalize(run_dir, root, ledger_path=None, now_iso=None):
         p["evidence_check"] = evidence.annotate(p["evidence"], root, cache)
         (unconfirmed_positive if p["evidence_check"] == "FAILED" else kept_positive).append(p)
     audit["positive_controls"] = kept_positive
+    # Data map rows stand only on located evidence that matches the files; the others are left out and counted.
+    kept_map, seen_rows = [], set()
+    for row in audit.get("data_map") or []:
+        key = (row["category"], " ".join(row["data"].lower().split()))
+        if key in seen_rows:  # repeat passes of one agent report the same rows
+            continue
+        if evidence.annotate(row["evidence"], root, cache) in ("PASSED", "PARTIAL"):
+            kept_map.append(row)
+            seen_rows.add(key)
+    if len(kept_map) < len(audit.get("data_map") or []):
+        warnings.append("Left %d data map row(s) out because their evidence could not be confirmed in the files."
+                        % (len(audit["data_map"]) - len(kept_map)))
+    audit["data_map"] = kept_map
     for c in audit["controls"]:
         if c.get("evidence"):
             c["evidence_check"] = evidence.annotate(c["evidence"], root, cache)
@@ -303,6 +316,7 @@ def finalize(run_dir, root, ledger_path=None, now_iso=None):
         "positive_controls": audit["positive_controls"],
         "unconfirmed_positive_controls": unconfirmed_positive,
         "unverified_areas": audit["unverified_areas"],
+        "data_map": audit["data_map"],
         "remediation_checks": audit["remediation_checks"],
         "regressions": lifecycle.get("regressions", []),
         "possible_regressions": lifecycle.get("possible_regressions", []),

@@ -167,7 +167,7 @@ def assemble(run_dir, overrides=None, carried=None):
 
     taken = set()
     agents_seen = set()
-    findings, positives, unverified = [], [], []
+    findings, positives, unverified, data_map = [], [], [], []
     controls = {}
     coverage = {}
     notes, truncation = [], list(inventory.get("truncation") or [])
@@ -192,6 +192,9 @@ def assemble(run_dir, overrides=None, carried=None):
         for ua in part["unverified_areas"]:
             ua["source_agent"] = agent
             unverified.append(ua)
+        for dm in part.get("data_map") or []:
+            dm["source_agent"] = agent
+            data_map.append(dm)
         for c in part["controls"]:
             if c["id"] in controls:
                 _merge_control(controls[c["id"]], c, agent)
@@ -374,6 +377,7 @@ def assemble(run_dir, overrides=None, carried=None):
         "duplicate_findings": duplicates,
         "positive_controls": positives,
         "unverified_areas": unverified,
+        "data_map": data_map,
         "remediation_checks": verification.get("remediation_checks", []),
         "notes": notes,
         "truncation": truncation,

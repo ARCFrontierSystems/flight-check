@@ -30,6 +30,21 @@ From models, schemas, migrations, API payloads, forms, analytics calls, and logs
 - **Where it is stored.** Databases, files and object storage, caches, search indexes, queues, logs, analytics, backups, third-party services, AI/LLM providers, and exports.
 - **Who can access it.** Application roles, administrators, client-direct database access, and third parties.
 
+Return this map in your output as a top-level `data_map` array, next to the keys the output contract below lists. Flight Check shows it to the user as a factual inventory. Add one row per kind of personal data the project handles:
+
+```json
+"data_map": [
+  {"category": "contact", "data": "email address, display name", "purpose": "account login and notifications",
+   "stored_in": ["users table (PostgreSQL)"], "shared_with": ["email delivery service (SendGrid)"],
+   "evidence": [{"kind": "code", "path": "db/schema.sql", "start_line": 4, "end_line": 6, "quote": "exact lines"}]}
+]
+```
+
+- `category` is one of `identifiers`, `contact`, `location`, `device-network`, `user-content`, `payment`, `health-biometric`, `children-age`, `authentication`, `usage-analytics`, `other`.
+- Every row needs located evidence (code, config, documentation, or dependency) with an exact quote showing where the data is collected or stored. Flight Check leaves out rows whose quote does not match the file.
+- `purpose` only when the code or a document makes it evident; otherwise leave it out. `shared_with` names outside services that receive the data, as the code shows; leave it out when there are none.
+- State facts only. Never say whether collecting or sharing the data is lawful or allowed. At most 60 rows; group closely related fields into one row.
+
 ## Data protection
 
 Check:
