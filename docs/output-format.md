@@ -57,6 +57,7 @@ Top-level keys:
   - `profile`: `facts`, `applicability`.
   - `requirements`, `decisions`, `risks`, `legal`: `records` (summary rows with links), or `record` with `--id`; `legal` adds `message` when no item is open.
   - `findings`: `findings` (with first and last run), or `finding`, `history`, and `evidence_files` with `--id`.
+  - `summary`: `decision` (`name`, `plain`, `at`, `run_id`, `current`, `note`), `areas` (`domain`, `area`, `open`, `by_severity`), `open_total`, `top` (up to 5 CRITICAL or HIGH, with `level` in plain words), `fixed_total`, `fixed_recent` (up to 5), `accepted_risks`, `legal_questions`, `scope`. `--format pdf` (with `--out NAME.pdf`) is available for this view only.
   - `evidence`: `baseline`, `changed_files`, `stale_or_missing`. `changes`: the `changes` command's output. `readiness`: the `status` readiness fields plus `history` (last 20 stamps).
 
 Markdown is the default format; it is for reading, and its layout may change between versions.

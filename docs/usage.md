@@ -200,6 +200,9 @@ The commands behind it, which you can also run directly:
 | `status --root <project>` | Readiness (and whether it is historical), what the project is and what is unknown, what changed, the most important open issues, requirements not verified, decisions needing attention, legal questions, and next steps |
 | `report --view unblock --root <project>` | Everything between the latest decision and READY, most serious first, with the next step for each |
 | `report --view profile\|requirements\|decisions\|risks\|legal\|findings\|evidence\|changes\|readiness --root <project> [--id ID]` | One register or view; `--id` shows one record with its history |
+| `report --view summary --root <project> [--format pdf --out NAME.pdf]` | A one-page readiness summary for people who are not developers (see below) |
+
+**Readiness summary to share.** `report --view summary --root <project>` is a one-page summary for people who are not developers, such as a manager, client, or investor: the ship decision in plain words, open issues by area, the most important ones, what was fixed, accepted risks, and questions waiting for legal or business review. `--format pdf --out NAME.pdf` writes it as a one-page PDF (US Letter, or A4 with `--a4`). You can also just ask Claude for "a readiness summary for my manager". It is built from Flight Check's records and is not a certification or legal advice.
 
 Both print Markdown by default; add `--format json` for the documented JSON (see [output-format.md](output-format.md)). `--out NAME.md` (or `NAME.json`) writes the view to `.flight-check/reports/`, which stays on your machine.
 

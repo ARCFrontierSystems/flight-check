@@ -36,6 +36,7 @@ Question: `$ARGUMENTS`
 | "Remind me later", "not now", "come back to this next week" | `later --root <root> --id <ID> [--on YYYY-MM-DD] --note "<what is left>"` for each item meant; `later --root <root>` lists reminders; `later --root <root> --done <ID>` removes one |
 | "Can I release this?", "would the release check pass?" | `release-check --root <root> --mode warn` (add `--allow-accepted-risks` if the user releases with accepted risks) |
 | "Export findings for GitHub", "make a SARIF file" | `sarif --root <root> --out flight-check.sarif` (written to `.flight-check/reports/`; usage.md shows the workflow that uploads it) |
+| "A summary for my manager", "something to share with a client or investor", "a one-page readiness report" | `report --view summary --root <root>` to show it; for a file to share, `report --view summary --root <root> --format pdf --out readiness-summary.pdf` (add `--a4` for A4 paper) or `--out readiness-summary.md`. Say where the file was written and that it is built from Flight Check's records, not a certification |
 | "Save a report", "export the risk register" | the matching `report --view … --root <root> --out <name>.md` (or `--format json --out <name>.json`); files go to `.flight-check/reports/` |
 
 Combine a few commands when one question needs them. Run each command once; do not repeat it to "double-check".

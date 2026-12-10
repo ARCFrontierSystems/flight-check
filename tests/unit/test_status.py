@@ -70,6 +70,33 @@ class StatusTests(ProjectTestCase):
         with open(os.path.join(self.sd, ".gitignore")) as fh:
             self.assertIn("reports/", fh.read())
 
+    def test_summary_view_for_non_developers(self):
+        code, out = run_cli("report", "--view", "summary", "--root", self.root, "--format", "json", "--now", T2)
+        self.assertEqual(code, 0, out)
+        d = out["data"]
+        self.assertTrue(d["decision"]["current"])
+        self.assertEqual(d["decision"]["run_id"], "20261013T100000Z")
+        self.assertEqual([t["severity"] for t in d["top"]], ["HIGH"])
+        self.assertEqual(d["top"][0]["level"], "important")
+        self.assertIn("not a security certification", d["scope"])
+        self.assertTrue(any(a["domain"] == "application-security" for a in d["areas"]))
+        self.assertEqual(sum(a["open"] for a in d["areas"]), d["open_total"])
+        code, text = run_text("report", "--view", "summary", "--root", self.root, "--now", T2)
+        self.assertEqual(code, 0)
+        for heading in ("## Decision", "## Open issues by area", "## Progress", "or legal advice"):
+            self.assertIn(heading, text)
+        # PDF: only for the summary, only to a .pdf name under reports/.
+        code, out = run_cli("report", "--view", "summary", "--root", self.root, "--format", "pdf", "--out", "summary.pdf", "--now", T2)
+        self.assertEqual((code, out["written"]), (0, os.path.join(self.sd, "reports", "summary.pdf")))
+        with open(out["written"], "rb") as fh:
+            self.assertTrue(fh.read(5) == b"%PDF-")
+        self.assertEqual(run_cli("report", "--view", "summary", "--root", self.root, "--format", "pdf")[0], 1)
+        self.assertEqual(run_cli("report", "--view", "status", "--root", self.root, "--format", "pdf", "--out", "s.pdf")[0], 1)
+        self.assertEqual(run_cli("report", "--view", "summary", "--root", self.root, "--format", "pdf", "--out", "s.md")[0], 1)
+        self.edit("src/store.py")
+        d = run_cli("report", "--view", "summary", "--root", self.root, "--format", "json", "--now", T2)[1]["data"]
+        self.assertFalse(d["decision"]["current"])
+
     def test_no_legal_issues_message_and_no_state(self):
         regs = state.new_registers()
         self.assertEqual(legal.open_items(regs), [])
