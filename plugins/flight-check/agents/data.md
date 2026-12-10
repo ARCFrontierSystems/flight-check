@@ -30,6 +30,21 @@ From models, schemas, migrations, API payloads, forms, analytics calls, and logs
 - **Where it is stored.** Databases, files and object storage, caches, search indexes, queues, logs, analytics, backups, third-party services, AI/LLM providers, and exports.
 - **Who can access it.** Application roles, administrators, client-direct database access, and third parties.
 
+Return this map in your output as a top-level `data_map` array, next to the keys the output contract below lists. Flight Check shows it to the user as a factual inventory. Add one row per kind of personal data the project handles:
+
+```json
+"data_map": [
+  {"category": "contact", "data": "email address, display name", "purpose": "account login and notifications",
+   "stored_in": ["users table (PostgreSQL)"], "shared_with": ["email delivery service (SendGrid)"],
+   "evidence": [{"kind": "code", "path": "db/schema.sql", "start_line": 4, "end_line": 6, "quote": "exact lines"}]}
+]
+```
+
+- `category` is one of `identifiers`, `contact`, `location`, `device-network`, `user-content`, `payment`, `health-biometric`, `children-age`, `authentication`, `usage-analytics`, `other`.
+- Every row needs located evidence (code, config, documentation, or dependency) with an exact quote showing where the data is collected or stored. Flight Check leaves out rows whose quote does not match the file.
+- `purpose` only when the code or a document makes it evident; otherwise leave it out. `shared_with` names outside services that receive the data, as the code shows; leave it out when there are none.
+- State facts only. Never say whether collecting or sharing the data is lawful or allowed. At most 60 rows; group closely related fields into one row.
+
 ## Data protection
 
 Check:
@@ -105,8 +120,9 @@ The domains most often confused:
 - **application-security, data-protection, or privacy.** Application security covers attacks through input and the web surface: injection, cross-site scripting, request forgery, unsafe uploads, forged webhooks, exposed administration surfaces, secrets in code, and error responses that show users stack traces or internal details. Data protection covers who can reach stored data and how it is kept: datastore and storage access rules (including row-level security and storage open to the internet), encryption, sensitive fields returned to clients or written to logs and error trackers (credentials and tokens included), and backup security. Privacy covers whether personal data is collected, used, shared, kept, and deleted as users are told.
 - **reliability, operational-readiness, or production-readiness.** Reliability keeps the service working and recoverable: failure handling, timeouts, retries, idempotency, jobs and queues, race conditions, backups, tested restores, and disaster recovery. Operational readiness is the team's ability to notice and respond: monitoring, alerting, error tracking, runbooks, rollback procedures, and incident readiness. Production readiness is the shipped configuration: debug and development features, HTTPS, environment separation, and limits or abuse protection on public surfaces.
 - **documentation or the domain of the gap itself.** A document that contradicts the code or another document is documentation. A missing process or safeguard is filed under the domain of that process, and any document that promises it is named in the explanation.
+- **app-store-apple or google-play, or another domain.** File under a store domain only items a store asks for that the project's own risk domains would not: account deletion in the app, purpose strings, privacy manifests, login alternatives, store billing, target API level, and user-generated content moderation tools. Use a store domain only for a store the project builds an app for. A harm that exists without any store (for example deletion that leaves data behind, or tracking without consent) belongs to `privacy` or its own domain; name the store item in the explanation.
 
-The domain ids are `application-security`, `authentication`, `authorization`, `data-protection`, `privacy`, `payments`, `third-party`, `supply-chain`, `ip-assets`, `infrastructure`, `reliability`, `operational-readiness`, `production-readiness`, `testing`, `ai-llm`, `accessibility`, `legal-business`, `compliance-readiness`, `documentation`.
+The domain ids are `application-security`, `authentication`, `authorization`, `data-protection`, `privacy`, `payments`, `third-party`, `supply-chain`, `ip-assets`, `infrastructure`, `reliability`, `operational-readiness`, `production-readiness`, `testing`, `ai-llm`, `accessibility`, `legal-business`, `compliance-readiness`, `documentation`, `app-store-apple`, `google-play`.
 <!-- END GENERATED: domain-choice -->
 
 <!-- BEGIN GENERATED: domain-output-contract -->

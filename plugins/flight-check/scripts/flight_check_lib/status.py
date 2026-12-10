@@ -6,11 +6,11 @@ here infers, guesses, or changes anything: a question the records cannot answer 
 
 import datetime
 
-from . import constants, freshness, legal, plain, profile, registers, unblock, watch
+from . import constants, datamap, freshness, legal, plain, profile, registers, summary, unblock, watch
 from .render_md import md
 
 REPORT_VERSION = "1.0"
-VIEWS = ("status", "unblock", "profile", "requirements", "decisions", "risks", "legal", "findings", "evidence", "changes", "readiness")
+VIEWS = ("status", "unblock", "profile", "requirements", "decisions", "risks", "legal", "findings", "evidence", "changes", "readiness", "summary", "data-map")
 _SEV = {s: i for i, s in enumerate(constants.SEVERITIES)}
 _OPEN_RISK = ("OPEN", "REOPENED", "UNDER_REVIEW", "MITIGATION_PLANNED")
 
@@ -183,6 +183,13 @@ def build(view, st, root, now_iso, record_id=None):
         if not ch["available"]:
             raise registers.RegisterError(ch["reason"])
         data = ch
+    elif view == "summary":
+        ch = _changes(st, root)
+        applicable = [a["domain"] for a in st.project["applicability"] if profile.effective(a) == "applicable"]
+        data = summary.build(st, _readiness(st, ch), applicable)
+    elif view == "data-map":
+        ch = _changes(st, root)
+        data = datamap.build(st.state_dir, ch["changed_files"] if ch["available"] else 0)
     elif view == "readiness":
         ch = _changes(st, root)
         data = dict(_readiness(st, ch), history=(st.project.get("readiness") or [])[-20:])
@@ -306,6 +313,10 @@ def _table(rows, cols):
 def render_markdown(doc):
     if doc["view"] == "status":
         return render_status(doc)
+    if doc["view"] == "summary":
+        return summary.render_markdown(doc)
+    if doc["view"] == "data-map":
+        return datamap.render_markdown(doc)
     d, title = doc["data"], doc["view"].replace("-", " ").capitalize()
     out = ["# Flight Check %s report: %s" % (title.lower(), md(doc["project"]["name"])), "",
            "_Revision %d, generated %s. %s_" % (doc["project"]["revision"], doc["generated_at"], doc["scope_note"]), ""]

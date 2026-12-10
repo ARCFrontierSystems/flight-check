@@ -53,3 +53,26 @@ def impact_rules():
 
 def profile_aspects():
     return _load("profile_aspects", "references", "profile-aspects.json")["aspects"]
+
+
+def store_guidelines():
+    return _load("store_guidelines", "references", "store-guidelines.json")
+
+
+def platform_domains():
+    """Store-readiness domains, which apply only when the project builds an app for that store."""
+    return [s["domain"] for s in store_guidelines()["stores"]]
+
+
+def store_rules_status(today):
+    """One entry per store: name, domain, reviewed_on, source_updated, age_days, stale. `today` is a date."""
+    import datetime
+    data = store_guidelines()
+    out = []
+    for s in data["stores"]:
+        age = (today - datetime.date.fromisoformat(s["reviewed_on"])).days
+        out.append({"domain": s["domain"], "name": s["name"], "reviewed_on": s["reviewed_on"],
+                    "source_updated": s["source_updated"], "age_days": age,
+                    "stale": age > data["stale_after_days"],
+                    "sources": [x["url"] for x in s["sources"]]})
+    return out

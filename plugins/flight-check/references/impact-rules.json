@@ -31,6 +31,9 @@
     {"name": "AI and model integrations",
      "patterns": ["*llm*", "*openai*", "*anthropic*", "*prompt*", "*embedding*", "*model_client*", "ai/*"],
      "domains": ["ai-llm", "privacy", "data-protection", "third-party"]},
+    {"name": "mobile app configuration",
+     "patterns": ["Info.plist", "*.xcprivacy", "*.entitlements", "project.pbxproj", "*.xcconfig", "AndroidManifest.xml", "build.gradle*", "app.json", "app.config.*", "eas.json", "pubspec.yaml", "capacitor.config.*", "ios/*", "android/*"],
+     "domains": ["app-store-apple", "google-play", "privacy", "supply-chain"]},
     {"name": "assets",
      "patterns": ["*.svg", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.ttf", "*.otf", "*.woff", "*.woff2", "*.mp3", "*.mp4", "fonts/*", "images/*", "img/*", "assets/*"],
      "domains": ["ip-assets", "accessibility"]}

@@ -51,8 +51,14 @@ For every audit domain below, decide `applicable` = `yes`, `no`, or `unknown`, w
 - `infrastructure`, `reliability`, `operational-readiness`, `production-readiness`, `testing`
 - `ai-llm`, `accessibility`
 - `legal-business`, `compliance-readiness`, `documentation`
+- `app-store-apple`, `google-play`
 
 `application-security`, `supply-chain`, `ip-assets`, and `documentation` almost always apply to any software that will be shipped. `legal-business` and `compliance-readiness` apply to anything offered to users or customers.
+
+**App store domains need evidence of an app build, never a guess.** For `app-store-apple` and `google-play`, answer only `yes` or `no`, never `unknown`; Flight Check treats anything but `yes` as not applicable.
+- `app-store-apple` is `yes` only when the project builds an app for an Apple platform: an Xcode project (`*.xcodeproj`), an app `Info.plist`, an `ios/` or `macos/` app folder (Flutter, React Native, Capacitor), or Expo or similar configuration with an `ios` section or iOS build profile. Cite that file as `config` evidence.
+- `google-play` is `yes` only when the project builds an Android app: an `AndroidManifest.xml`, a Gradle module applying `com.android.application`, an `android/` app folder, or Expo or similar configuration with an `android` section or Android build profile. Cite that file as `config` evidence.
+- A website, web app, progressive web app, backend, library, command-line tool, or desktop-only app is `no` for both. A project that builds only for iOS is `no` for `google-play`, and one that builds only for Android is `no` for `app-store-apple`. Record what you searched as absence evidence. Mentions of a store in documentation, marketing pages, or plans are not a build.
 
 ## Output
 
@@ -77,4 +83,4 @@ Return ONLY one JSON object in a single fenced `json` code block, with no text b
 }
 ```
 
-Rules: evidence `kind` must be one of `code`, `config`, `documentation`, `dependency`, `absence` (never `file`); every `code`, `config`, `documentation`, or `dependency` item needs `start_line`, `end_line`, and an exact `quote`, even when it only shows that a file exists (quote one identifying line, such as its first non-empty line); paths are relative to the audit root; quotes are copied exactly from the cited lines with no added line numbers; leave out keys you do not use instead of writing `null`; include an applicability entry for all 19 domains.
+Rules: evidence `kind` must be one of `code`, `config`, `documentation`, `dependency`, `absence` (never `file`); every `code`, `config`, `documentation`, or `dependency` item needs `start_line`, `end_line`, and an exact `quote`, even when it only shows that a file exists (quote one identifying line, such as its first non-empty line); paths are relative to the audit root; quotes are copied exactly from the cited lines with no added line numbers; leave out keys you do not use instead of writing `null`; include an applicability entry for all 21 domains.

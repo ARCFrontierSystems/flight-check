@@ -1,0 +1,44 @@
+name: Store rules watch
+
+# Flight Check's app store checks rest on a summary of Apple's and Google Play's rules
+# (plugins/flight-check/references/store-guidelines.json). Once a week, compare the stores' pages with the
+# signals recorded in tools/store-watch-state.json and open an issue when one changed, so a maintainer reviews
+# the rules. Nothing here ships in the plugin, and the plugin itself never fetches anything.
+on:
+  schedule:
+    - cron: "17 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Compare store pages with the recorded rules
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the store pages
+        id: watch
+        run: |
+          set +e
+          python3 tools/store_watch.py > "$RUNNER_TEMP/store-watch.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/store-watch.md"
+      - name: Open an issue
+        if: steps.watch.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Store rules changed: review Flight Check's store checks"
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")
+          if [ "$open" = "0" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -F body=@"$RUNNER_TEMP/store-watch.md"
+          else
+            echo "An issue is already open."
+          fi

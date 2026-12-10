@@ -8,6 +8,7 @@ Block sources:
     domain-choice             tools/agent-blocks/domain-choice.md plus the domain ids (domain agents and the verifier)
     domain-output-contract    tools/agent-blocks/domain-output-contract.md (domain agents)
     controls                  generated per domain agent from references/required-controls.json
+    store-rules               plugins/flight-check/references/store-guidelines.json (the stores agent)
     codex-host                tools/agent-blocks/codex-host.md (every skill)
 
 Usage: python3 tools/sync_agents.py          rewrite agent files
@@ -62,6 +63,21 @@ def domain_choice_block():
     return load(os.path.join(BLOCKS, "domain-choice.md")).rstrip() + "\n\nThe domain ids are " + ids + ".\n"
 
 
+def store_rules_block():
+    data = json.loads(load(os.path.join(PLUGIN, "references", "store-guidelines.json")))
+    lines = ["## Store rules summary", "",
+             "Flight Check's maintainers last compared these rules with the stores' pages on the dates below. If a date is "
+             "more than %d days before today, say in `notes` that the rules may have changed and the store's current "
+             "pages decide." % data["stale_after_days"], ""]
+    for s in data["stores"]:
+        lines.append("`%s` (%s): reviewed on %s; the store's pages last changed on %s. Sources: %s." % (
+            s["domain"], s["name"], s["reviewed_on"], s["source_updated"], ", ".join(x["url"] for x in s["sources"])))
+        for k, v in sorted(s["values"].items()):
+            lines.append("- `%s`: %s" % (k, v))
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def expected_blocks(agent_name, agents_map):
     blocks = {"untrusted-data": load(os.path.join(BLOCKS, "untrusted-data.md"))}
     if agent_name in agents_map or agent_name == "verifier":
@@ -69,6 +85,8 @@ def expected_blocks(agent_name, agents_map):
     if agent_name in agents_map:
         blocks["domain-output-contract"] = load(os.path.join(BLOCKS, "domain-output-contract.md"))
         blocks["controls"] = controls_block(agents_map[agent_name])
+    if agent_name == "stores":
+        blocks["store-rules"] = store_rules_block()
     return blocks
 
 

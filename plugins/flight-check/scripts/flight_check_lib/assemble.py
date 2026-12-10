@@ -167,7 +167,7 @@ def assemble(run_dir, overrides=None, carried=None):
 
     taken = set()
     agents_seen = set()
-    findings, positives, unverified = [], [], []
+    findings, positives, unverified, data_map = [], [], [], []
     controls = {}
     coverage = {}
     notes, truncation = [], list(inventory.get("truncation") or [])
@@ -192,6 +192,9 @@ def assemble(run_dir, overrides=None, carried=None):
         for ua in part["unverified_areas"]:
             ua["source_agent"] = agent
             unverified.append(ua)
+        for dm in part.get("data_map") or []:
+            dm["source_agent"] = agent
+            data_map.append(dm)
         for c in part["controls"]:
             if c["id"] in controls:
                 _merge_control(controls[c["id"]], c, agent)
@@ -268,6 +271,28 @@ def assemble(run_dir, overrides=None, carried=None):
                 "searches": [], "reported_by": [],
             }
 
+    # Store-readiness domains apply only to a project the inventory found builds an app for that store (or that the
+    # owner declared applicable). "Unknown" is not enough: a website or an iOS-only app never gets Play checks.
+    gated = set()
+    for d in catalog.platform_domains():
+        app = applicability.get(d)
+        override = (overrides or {}).get(d)
+        if (app and app["applicable"] == "yes") or (override and override["classification"] == "applicable"):
+            continue
+        gated.add(d)
+        coverage[d] = {
+            "domain": d, "status": "NOT_APPLICABLE",
+            "rationale": "Platform not targeted: the inventory found no build for this store%s." % (
+                (" (%s)" % app["rationale"]) if app and app.get("rationale") else ""),
+            "evidence": [ev for ev in (app or {}).get("evidence") or [] if ev.get("kind") == "absence"],
+            "searches": [], "reported_by": ["inventory"],
+        }
+    if gated:
+        positives = [p for p in positives if p.get("domain") not in gated]
+        unverified = [u for u in unverified if u.get("domain") not in gated]
+        for cid in [cid for cid, c in controls.items() if catalog.control_by_id().get(cid, {}).get("domain") in gated]:
+            del controls[cid]
+
     by_id = {f["local_id"]: f for f in findings}
     verdicts = {}
     for v in verification.get("verdicts", []):
@@ -315,6 +340,12 @@ def assemble(run_dir, overrides=None, carried=None):
             f["verification"]["original_domain"] = f["domain"]
             f["domain"] = v["domain"]
             f["rule"] = v["domain"] + "." + f["rule"].split(".", 1)[-1]
+        if f["domain"] in gated:
+            f["verification"] = {"verifier_verdict": "REJECTED",
+                                 "notes": "Platform not targeted: this project does not build an app for that store."}
+            f.pop("recorded_id", None)
+            rejected.append(f)
+            continue
         if v and v["verdict"] == "DOWNGRADED":
             original = {"severity": f["severity"], "confidence": f["confidence"]}
             if v.get("adjusted_severity"):
@@ -374,6 +405,7 @@ def assemble(run_dir, overrides=None, carried=None):
         "duplicate_findings": duplicates,
         "positive_controls": positives,
         "unverified_areas": unverified,
+        "data_map": data_map,
         "remediation_checks": verification.get("remediation_checks", []),
         "notes": notes,
         "truncation": truncation,

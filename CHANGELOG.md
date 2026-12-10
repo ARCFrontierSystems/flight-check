@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- **Readiness summary to share.** `report --view summary` gives a one-page summary for people who are not developers: the ship decision in plain words, open issues by area, what was fixed, accepted risks, and open legal questions. It can be written as a PDF (`--format pdf --out NAME.pdf`). Ask Claude for "a readiness summary for my manager".
+- **Data map.** Each audit now records the personal data it finds in the code: what kind, what it is used for where the code shows it, where it is stored, and which outside services receive it, with evidence for every row. See it with `report --view data-map` (Markdown, JSON, or PDF), or ask "what personal data do we collect?". It is a factual inventory, not legal advice.
+- **Pull request checks.** `docs/usage.md` has a GitHub workflow that audits what a labeled pull request changes, shows the summary on the workflow run, sends findings to code scanning, and can block merges. It needs an Anthropic API key and has not yet been run in GitHub Actions.
+- **Gemini CLI (new, not yet run).** Flight Check installs as a Gemini CLI extension: `gemini extensions install https://github.com/ARCFrontierSystems/flight-check`. Its checking agents are read-only Gemini subagents, and watch mode works there. Each release now carries the extension archive, built by a release workflow. See `docs/gemini.md`.
+- **GitHub Copilot CLI (new, not yet run).** Flight Check installs as a Copilot CLI plugin from the same repository. See `docs/copilot.md`; watch mode is not available there.
+- **App store readiness (Apple App Store and Google Play).** For a project that builds a mobile app, Flight Check now checks the code-observable items each store asks for: in-app account deletion, privacy policy link, permission purpose strings and disclosures, Apple privacy manifests, login alternatives, store billing, tracking consent, user-generated content tools, and the Google Play target API level. It checks only the stores the project builds for: an iOS-only app gets no Google Play checks, an Android-only app gets no Apple checks, and a website, backend, or library gets neither. Flight Check enforces this itself when it assembles results. Findings are things to check before submitting, never a prediction of the store's review. Reports say when the store rules were last compared with the stores' pages and warn when that was more than 90 days ago; you can pass the store's current rules with `--context`. See `docs/app-stores.md`.
+
 ## [1.1.0] — 2026-12-10
 
 Flight Check now works in OpenAI Codex.

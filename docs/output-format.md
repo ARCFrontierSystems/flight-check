@@ -41,6 +41,7 @@ Top-level keys:
   - `recorded_id` (optional): the earlier finding the verifier judged to be the same problem; the finding keeps that ID.
 - **`rejected_findings`, `duplicate_findings`:** kept for transparency; they do not affect the gate.
 - **`positive_controls`, `unconfirmed_positive_controls`, `unverified_areas`.**
+- **`data_map`:** personal data rows from the data protection and privacy agent (`category`, `data`, optional `purpose`, `stored_in`, optional `shared_with`, `evidence`, `source_agent`), kept only when their quoted evidence matches the files; repeats are dropped.
 - **`regressions`, `not_reproduced`, `remediated_pending`, `lifecycle`.**
 - **`gate`:** `decision`, `reasons`, `critical_findings`, `blocking_findings`, `insufficient_evidence`, `accepted_findings`, `accepted_controls`, `scope_statement`, `exit_code`. Also `dismissed_findings` (marked false positive or superseded but still reported), `accepted_register_risks`, `carried_forward_domains`, and `carried_forward_findings`; `critical_findings`, `blocking_findings`, and `insufficient_evidence` can then also name requirements (`REQ-`), legal items (`LR-`), and risks (`RISK-`) from the project's records.
 - **`lifecycle`**: also `possible_regressions`, `false_positive_reobserved`, `superseded_reobserved`, `carried_forward_open`, `recorded_matches` (findings the verifier identified as an earlier recorded finding), and `unknown_recorded_ids`. Positive controls carry stable IDs (`PC-0001`) across runs.
@@ -57,6 +58,8 @@ Top-level keys:
   - `profile`: `facts`, `applicability`.
   - `requirements`, `decisions`, `risks`, `legal`: `records` (summary rows with links), or `record` with `--id`; `legal` adds `message` when no item is open.
   - `findings`: `findings` (with first and last run), or `finding`, `history`, and `evidence_files` with `--id`.
+  - `summary`: `decision` (`name`, `plain`, `at`, `run_id`, `current`, `note`), `areas` (`domain`, `area`, `open`, `by_severity`), `open_total`, `top` (up to 5 CRITICAL or HIGH, with `level` in plain words), `fixed_total`, `fixed_recent` (up to 5), `accepted_risks`, `legal_questions`, `scope`. `--format pdf` (with `--out NAME.pdf`) is available for this view and `data-map`.
+  - `data-map`: `run_id` and `recorded_at` of the audit it comes from (or null), `rows` (`category`, `category_label`, `data`, `purpose` or null, `stored_in`, `shared_with`, `evidence` as `path:line`), `recipients`, `note`, `scope`. `--format pdf` is available for this view too.
   - `evidence`: `baseline`, `changed_files`, `stale_or_missing`. `changes`: the `changes` command's output. `readiness`: the `status` readiness fields plus `history` (last 20 stamps).
 
 Markdown is the default format; it is for reading, and its layout may change between versions.

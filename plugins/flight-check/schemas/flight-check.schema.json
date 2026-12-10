@@ -6,7 +6,7 @@
   "$defs": {
     "domainId": {
       "type": "string",
-      "enum": ["application-security", "authentication", "authorization", "data-protection", "privacy", "payments", "third-party", "supply-chain", "ip-assets", "infrastructure", "reliability", "operational-readiness", "production-readiness", "testing", "ai-llm", "accessibility", "legal-business", "compliance-readiness", "documentation"]
+      "enum": ["application-security", "authentication", "authorization", "data-protection", "privacy", "payments", "third-party", "supply-chain", "ip-assets", "infrastructure", "reliability", "operational-readiness", "production-readiness", "testing", "ai-llm", "accessibility", "legal-business", "compliance-readiness", "documentation", "app-store-apple", "google-play"]
     },
     "severity": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL"]},
     "confidence": {"type": "string", "enum": ["CONFIRMED", "LIKELY", "POTENTIAL", "UNVERIFIED"]},
@@ -148,6 +148,19 @@
         "control_id": {"$ref": "#/$defs/controlId"}
       }
     },
+    "dataMapEntry": {
+      "type": "object",
+      "required": ["category", "data", "stored_in", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "category": {"type": "string", "enum": ["identifiers", "contact", "location", "device-network", "user-content", "payment", "health-biometric", "children-age", "authentication", "usage-analytics", "other"]},
+        "data": {"type": "string", "minLength": 2, "maxLength": 300},
+        "purpose": {"type": "string", "minLength": 2, "maxLength": 500},
+        "stored_in": {"type": "array", "items": {"type": "string", "minLength": 2, "maxLength": 200}, "minItems": 1, "maxItems": 10},
+        "shared_with": {"type": "array", "items": {"type": "string", "minLength": 2, "maxLength": 200}, "maxItems": 10},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1, "maxItems": 5}
+      }
+    },
     "part": {
       "type": "object",
       "required": ["agent", "coverage", "controls", "findings", "positive_controls", "unverified_areas"],
@@ -160,7 +173,8 @@
         "positive_controls": {"type": "array", "items": {"$ref": "#/$defs/positiveControl"}, "maxItems": 100},
         "unverified_areas": {"type": "array", "items": {"$ref": "#/$defs/unverifiedArea"}, "maxItems": 100},
         "notes": {"type": "array", "items": {"type": "string", "maxLength": 2000}, "maxItems": 30},
-        "truncation": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 30}
+        "truncation": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 30},
+        "data_map": {"type": "array", "items": {"$ref": "#/$defs/dataMapEntry"}, "maxItems": 60}
       }
     },
     "inventoryItem": {
@@ -492,6 +506,8 @@
         "schema_version": {"const": "1.0"},
         "tool": {"type": "object", "required": ["name", "version"]},
         "run": {"$ref": "#/$defs/run"},
+        "data_map": {"type": "array", "maxItems": 200},
+        "store_rules": {"type": "array", "maxItems": 10},
         "carried_forward_findings": {
           "type": "array",
           "items": {
@@ -682,7 +698,7 @@
             "facts": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/profileFact"}}
           }
         },
-        "applicability": {"type": "array", "maxItems": 19, "items": {"$ref": "#/$defs/applicabilityEntry"}},
+        "applicability": {"type": "array", "maxItems": 21, "items": {"$ref": "#/$defs/applicabilityEntry"}},
         "controls": {
           "type": "object",
           "additionalProperties": {
