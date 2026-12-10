@@ -330,4 +330,90 @@ jobs:
 
 Replace the placeholder with the full commit SHA of the latest `github/codeql-action` release, found on its releases page; if your Actions settings require pinned actions, a version tag such as `@v4` is refused. Code scanning is free for public repositories; private repositories need GitHub Advanced Security. Line numbers come from the audit that last observed each finding, so they can drift as the code changes until the next audit.
 
+### Pull request checks
+
+A workflow can audit what a pull request changes and show the result on the pull request: a summary on the workflow run, findings on the changed lines (through code scanning), and an optional merge block. Unlike the release check and SARIF export, this runs an audit, so it **needs Claude and costs API usage on every run**.
+
+What to know first:
+- **Only what changed is checked.** Commit Flight Check's records (`.flight-check/project.json`, `registers.json`, `history.jsonl`, `ledger.json`, `audited-files.json`) after a full audit on your main branch. Each pull request run then reassesses only the areas its changes can affect. Without committed records, every run is a full audit, which costs much more.
+- **Cost control.** The workflow below runs only when the pull request has the `flight-check` label, and `--max-budget-usd` caps each run. Remove the label condition only if you want an audit on every push.
+- **Secrets and untrusted code.** It needs an Anthropic API key as the repository secret `ANTHROPIC_API_KEY`. It runs only for pull requests from branches in the same repository, never forks, and never uses `pull_request_target`, so code from outside the repository never runs next to the key. The settings file passed with `--settings` turns off the project's own hooks and instruction files and allows only the script commands an audit needs (see [hardened-mode.md](hardened-mode.md) for what each setting does). Anyone who can push a branch can still change the code being audited, so treat the result as a review aid, not a security boundary.
+- **Not yet run in GitHub Actions by Flight Check's maintainers.** It uses the same headless settings as Flight Check's own blind evaluations. Try it with the default `--mode warn` before letting it block merges.
+
+```yaml
+# .github/workflows/flight-check-pr.yml
+name: Flight Check pull request check
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+permissions:
+  contents: read
+jobs:
+  flight-check:
+    if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'flight-check')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ARCFrontierSystems/flight-check
+          ref: v1.1.0 # the Flight Check release you audit with
+          path: .flight-check-tool
+          persist-credentials: false
+      - name: Move Flight Check out of the audited files
+        run: mv .flight-check-tool "$RUNNER_TEMP/flight-check-tool"
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.289
+      - name: Audit what changed
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          PLUGIN="$RUNNER_TEMP/flight-check-tool/plugins/flight-check"
+          python3 "$PLUGIN/scripts/flight_check.py" settings --root . --max-audit-usd 0
+          python3 - "$PLUGIN" "$PWD" "$RUNNER_TEMP/flight-check-settings.json" <<'PY'
+          import json, sys
+          plugin, root, out = sys.argv[1:]
+          script = plugin + "/scripts/flight_check.py"
+          json.dump({
+              "permissions": {
+                  "allow": ["Bash(python3 %s %s *)" % (script, s) for s in ("init-run", "validate", "save-reply", "finalize", "render", "report")]
+                           + ["Edit(/%s/.flight-check/runs/**)" % root],
+                  "deny": ["WebFetch", "WebSearch", "Edit(/%s/.flight-check/ledger.json)" % root, "Bash(python3 %s ledger *)" % script],
+              },
+              "claudeMdExcludes": [root + "/**/CLAUDE.md", root + "/**/CLAUDE.local.md", root + "/**/AGENTS.md"],
+              "disableSkillShellExecution": True,
+              "disableAllHooks": True,
+              "autoMemoryEnabled": False,
+          }, open(out, "w"))
+          PY
+          claude -p "/flight-check:audit" --plugin-dir "$PLUGIN" \
+            --settings "$RUNNER_TEMP/flight-check-settings.json" \
+            --permission-mode dontAsk --tools "Read,Write,Agent,Bash,Glob,Grep" \
+            --strict-mcp-config --no-session-persistence --max-budget-usd 15
+      - name: Summary on the workflow run
+        if: always()
+        run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" report --view summary --root . >> "$GITHUB_STEP_SUMMARY"
+      - name: Findings for code scanning
+        if: always()
+        run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" sarif --root . --out flight-check.sarif
+      - uses: github/codeql-action/upload-sarif@<full commit SHA of the current release>
+        if: always()
+        with:
+          sarif_file: .flight-check/reports/flight-check.sarif
+          category: flight-check-pr
+      - name: Ship decision
+        run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" release-check --root . --mode warn
+```
+
+- **Blocking merges.** Change the last step to `--mode require` and make the `flight-check` job a required status check in your branch protection rules. A blocked pull request shows why in the workflow summary.
+- **Keeping the result.** The audit's records change only on the runner. To keep them, commit the updated `.flight-check/` files from a local audit before merging, as described under [Release check](#release-check).
+- Replace the `upload-sarif` placeholder as described under [Findings in GitHub code scanning](#findings-in-github-code-scanning-sarif); remove those two steps if you do not use code scanning.
+
+
 To run an audit headlessly, use `claude -p "/flight-check:audit"` with `--plugin-dir`, `--permission-mode dontAsk`, and a settings file that allows Flight Check's script and writes to `.flight-check/`. See [hardened-mode.md](hardened-mode.md) for a complete example.
