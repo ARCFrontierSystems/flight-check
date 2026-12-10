@@ -4,6 +4,10 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-10
+
+Flight Check now checks mobile apps against App Store and Google Play rules, writes summaries for people who are not developers, maps personal data, and runs in GitHub Copilot CLI and Gemini CLI.
+
 - **Readiness summary to share.** `report --view summary` gives a one-page summary for people who are not developers: the ship decision in plain words, open issues by area, what was fixed, accepted risks, and open legal questions. It can be written as a PDF (`--format pdf --out NAME.pdf`). Ask Claude for "a readiness summary for my manager".
 - **Data map.** Each audit now records the personal data it finds in the code: what kind, what it is used for where the code shows it, where it is stored, and which outside services receive it, with evidence for every row. See it with `report --view data-map` (Markdown, JSON, or PDF), or ask "what personal data do we collect?". It is a factual inventory, not legal advice.
 - **Pull request checks.** `docs/usage.md` has a GitHub workflow that audits what a labeled pull request changes, shows the summary on the workflow run, sends findings to code scanning, and can block merges. It needs an Anthropic API key and has not yet been run in GitHub Actions.
