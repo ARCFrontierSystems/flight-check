@@ -1,0 +1,29 @@
+name: Gemini CLI extension
+
+# Gemini CLI installs extensions from a GitHub release archive with gemini-extension.json at its root.
+# When a release is published, build that archive from plugins/flight-check and attach it to the release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    name: Attach the Gemini CLI extension to the release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Build the extension
+        run: python3 tools/build_gemini.py --out "$RUNNER_TEMP/flight-check" --archive "$RUNNER_TEMP/flight-check.tar.gz"
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/flight-check.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
