@@ -4,6 +4,13 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+Ready projects now reach READY much more easily.
+
+- **Questions instead of dead ends.** Five release-critical checks are about things outside the code that only you can know: dependency scan results, production settings, backups and restores, storage settings in your provider's console, and claims about hosting. Instead of blocking the release, the audit asks you. Your answer is recorded as your confirmation (`ledger confirm`), labeled "confirmed by the project owner" in every report, and asked again after six months. Checks the code must show cannot be confirmed this way.
+- **The vulnerability scan runs during the audit.** With your OK, the audit runs your project's own scanner and reads its results, instead of telling you afterwards to run it.
+- **The verifier settles uncertain findings.** A serious finding that was only possible or unverified is traced further and confirmed or ruled out, instead of holding up the decision. A MEDIUM or LOW finding blocks release only when the verifier agrees it should.
+- **Getting to ready in one pass.** When the decision is not READY, the audit walks you through what is left, and the new `redecide` command updates the decision from your answers and acceptances, with no agent and no cost, when no file changed.
+
 ## [1.2.0] — 2026-12-10
 
 Flight Check now checks mobile apps against App Store and Google Play rules, writes summaries for people who are not developers, maps personal data, and runs in GitHub Copilot CLI and Gemini CLI.

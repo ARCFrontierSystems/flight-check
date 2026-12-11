@@ -21,7 +21,7 @@ Question: `$ARGUMENTS`
 | The user asks | Run |
 |---|---|
 | Nothing, "status", "what does my project still need?" | `status --root <root>` |
-| "Why isn't it ready?", "how do I get unblocked?", "what would make it READY?" | `report --view unblock --root <root>`; relay each item's problem and next step, including any `commands`, exactly as given |
+| "Why isn't it ready?", "how do I get unblocked?", "what would make it READY?", "get me to ready" | `report --view unblock --root <root>`; relay each item's problem and next step, including any `commands`, exactly as given. For items with a `question` (things only the owner knows, such as backups), ask the question; a "yes" with the user's details is recorded through `/flight-check:track` (owner confirmation). which then updates the decision for free when no file changed |
 | "What changed since the last audit?", "what needs reassessment?" | `changes --root <root>`, or `report --view changes --root <root>` |
 | "Which evidence is stale?" | `report --view evidence --root <root>` |
 | "Which risks are still open?" | `report --view risks --root <root>` and `status --root <root> --format json` (open findings) |
@@ -48,6 +48,7 @@ Say what to run instead, and stop:
 - Reassess, audit, or "check my latest changes": `/flight-check:audit --changed` (or `/flight-check:audit` for a full audit).
 - Generate an attorney review packet: `/flight-check:legal-packet`.
 - Fix something: offer to fix what Claude can ("Want me to fix these?"). If the user agrees, that is `/flight-check:fix`, which asks once and then fixes. `/flight-check:remediate FC-…` also fixes named findings and re-checks them with a targeted paid audit.
+- Update the decision after answers or acceptances ("re-check the decision with my answers"): `/flight-check:track`, which runs the free decision update.
 - Accept a risk, record a counsel decision, mark a finding, add or change a requirement, decision, or risk: `/flight-check:track`. Only the user can make these decisions.
 
 ## Answer

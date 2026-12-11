@@ -72,6 +72,50 @@ class WorkflowTests(unittest.TestCase):
         d = self.ok("report", "--view", "data-map", "--root", self.root, "--format", "json")["data"]
         self.assertIn("may be out of date", d["note"])
 
+    def test_owner_confirmation_and_free_decision_update(self):
+        inv = helpers.base_inventory()
+        for a in inv["applicability"]:
+            if a["domain"] == "reliability":
+                a.update(applicable="yes", rationale="Stores notes in SQLite.", evidence=[])
+        appsec = helpers.base_part(findings=[])
+        appsec["controls"] = [c for c in appsec["controls"] if c["id"] == "APPSEC-SECRETS"]
+        appsec = helpers.all_controls_resolved(appsec)
+        absent = [{"kind": "absence", "searched": "Glob ** across the fixture"}]
+        platform = {"agent": "platform", "findings": [], "positive_controls": [], "unverified_areas": [],
+                    "coverage": [{"domain": "reliability", "status": "ASSESSED", "rationale": "Read the store module.",
+                                  "searches": ["Glob **/*.py"]}],
+                    "controls": [{"id": c["id"], "state": "NOT_APPLICABLE", "rationale": "No such feature.", "evidence": absent}
+                                 for c in catalog.controls() if c["domain"] == "reliability" and c["id"] != "REL-BACKUP-RESTORE"]
+                    + [{"id": "REL-BACKUP-RESTORE", "state": "UNVERIFIED", "missing_evidence": "Backups are outside the repository."}]}
+        start = self.ok("init-run", "--base", self.base, "--root", self.root, "--now", T[0])
+        helpers.write_run(parts=[appsec, platform], inventory=inv, base=self.base,
+                          run=dict(helpers.base_run(), run_id=start["run_id"], started_at=T[0]))
+        code, res = run_cli("finalize", start["run_dir"], "--root", self.root, "--ledger", self.led, "--now", T[0])
+        self.assertEqual(res["gate"], constants.GATE_INSUFFICIENT, res)
+        # Nothing to update yet; a check that must be shown in code cannot be confirmed by the owner's word.
+        self.assertTrue(self.ok("redecide", "--root", self.root, "--now", T[1])["nothing_to_update"])
+        code, out = run_cli("ledger", "confirm", "--ledger", self.led, "--ref", "APPSEC-INJECTION", "--answer", "Yes, it is",
+                            "--by", "Owner", "--now", T[1])
+        self.assertNotEqual(code, 0)
+        self.assertIn("owner's word cannot confirm", out["error"])
+        self.ok("ledger", "confirm", "--ledger", self.led, "--ref", "REL-BACKUP-RESTORE", "--by", "Dana Owner",
+                "--answer", "Nightly backups; restored one into staging on 2026-10-01.", "--now", T[1])
+        out = self.ok("redecide", "--root", self.root, "--now", T[2])
+        self.assertEqual(out["decision"], constants.GATE_READY)
+        self.assertIn("Confirmed by the project owner, not shown in the code: REL-BACKUP-RESTORE", " ".join(out["reasons"]))
+        self.assertTrue(os.path.isfile(out["report"]))
+        self.assertTrue(self.ok("redecide", "--root", self.root, "--now", T[3])["nothing_to_update"])
+        # Past its review date, the answer no longer counts and the update says so.
+        far = "2027-09-01T00:00:00Z"
+        out = self.ok("redecide", "--root", self.root, "--now", far)
+        self.assertEqual(out["decision"], constants.GATE_INSUFFICIENT)
+        # A changed file needs an audit of the change, not a free update.
+        with open(os.path.join(self.root, "src", "store.py"), "a") as fh:
+            fh.write("\n# touched\n")
+        code, out = run_cli("redecide", "--root", self.root, "--now", "2027-09-02T00:00:00Z")
+        self.assertEqual(code, 1)
+        self.assertTrue(out["files_changed"])
+
     def test_baseline_records_change_reassess_report(self):
         # 1-5. Baseline audit: profile, applicability, findings, state.
         start, res, final = self.audit(T[0], [helpers.all_controls_resolved(helpers.base_part())])

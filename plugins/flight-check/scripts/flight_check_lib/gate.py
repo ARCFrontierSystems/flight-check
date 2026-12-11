@@ -2,7 +2,7 @@
 
 Precedence (first match wins; every applicable condition is still reported):
   1. BLOCKED - CRITICAL RISK         an open CRITICAL finding with CONFIRMED or LIKELY effective confidence
-  2. BLOCKED - INSUFFICIENT EVIDENCE an unaccepted release-critical control is UNVERIFIED; a domain was not
+  2. BLOCKED - INSUFFICIENT EVIDENCE an unaccepted, unconfirmed release-critical control is UNVERIFIED; a domain was not
                                      assessed; an open CRITICAL finding is POTENTIAL/UNVERIFIED; an open HIGH
                                      finding is UNVERIFIED; or a re-audit contradicted a recorded remediation
   3. NOT READY - REMEDIATION REQUIRED an open finding is release-blocking
@@ -12,7 +12,11 @@ Precedence (first match wins; every applicable condition is still reported):
 Findings carried forward by an incremental run (domains that no change affects) count exactly like findings
 observed in this run; a carried-forward release-critical control whose cited files changed is UNVERIFIED.
 
-Accepted risks are counted only when they were recorded before the run started, so nothing
+A release-critical control that only the owner can know about (its catalog entry has an owner_question, for example
+backups or hosting settings) counts as met when the owner answered that question: the answer is recorded as theirs,
+reported as "confirmed by the project owner", and asked again after its review date.
+
+Accepted risks and owner confirmations are counted only when they were recorded before the run started, so nothing
 recorded while an audit is in progress can change that audit's decision. Accepted CRITICAL
 findings never lift a block: they are treated exactly like open CRITICAL findings.
 
@@ -24,7 +28,8 @@ block, but it does prevent a READY decision until a human resolves it.
 import datetime
 import re
 
-from . import constants
+from . import catalog, constants
+from . import ledger as ledger_mod
 from .ledger import acceptance_problems
 
 SCOPE_STATEMENT = (
@@ -192,9 +197,20 @@ def decide(audit, ledger, today, lifecycle=None, registers=None):
     insufficient = []
     acceptances = (ledger or {}).get("control_acceptances", {})
     accepted_controls = []
+    confirmations = (ledger or {}).get("control_confirmations", {})
+    questions = {c["id"] for c in catalog.controls() if c.get("owner_question")}
+    owner_confirmed = []
     for c in audit["controls"]:
         if not c["release_critical"] or c["state"] != "UNVERIFIED":
             continue
+        conf = confirmations.get(c["id"])
+        if c["id"] in questions and conf and not ledger_mod.confirmation_problems(conf, today):
+            # Only the owner can know this (it lives outside the code); their recorded answer counts, labeled as theirs.
+            timing = _acceptance_timing_problem(conf, started)
+            if not timing:
+                owner_confirmed.append(c["id"])
+                continue
+            not_counted.append("Owner confirmation of control %s %s." % (c["id"], timing))
         acc = acceptances.get(c["id"])
         if acc and not acceptance_problems(acc, today):
             timing = _acceptance_timing_problem(acc, started)
@@ -260,6 +276,9 @@ def decide(audit, ledger, today, lifecycle=None, registers=None):
     if accepted_findings or accepted_controls or accepted_risks:
         refs = [f["id"] for f in accepted_findings] + accepted_controls + accepted_risks
         reasons.append("User-accepted risks in effect: %s." % ", ".join(refs))
+    if owner_confirmed:
+        reasons.append("Confirmed by the project owner, not shown in the code: %s." % ", ".join(
+            "%s (%s, %s)" % (cid, confirmations[cid]["by"], confirmations[cid]["date"]) for cid in owner_confirmed))
     if dismissed:
         reasons.append("Still reported by this audit, but marked false positive or superseded by the owner: %s." %
                        ", ".join(f["id"] for f in dismissed))
@@ -295,6 +314,7 @@ def decide(audit, ledger, today, lifecycle=None, registers=None):
         "dismissed_findings": [f["id"] for f in dismissed],
         "accepted_register_risks": accepted_risks,
         "accepted_controls": accepted_controls,
+        "owner_confirmed_controls": owner_confirmed,
         "carried_forward_domains": carried_domains,
         "carried_forward_findings": [f["id"] for f in carried_findings],
         "accepted_critical_findings": accepted_critical,

@@ -43,6 +43,9 @@ def decision_inputs_changed(st, today):
     for cid, acc in (led.get("control_acceptances") or {}).items():
         if ledger.acceptance_problems(acc, today):
             out.append("the acceptance of check %s no longer counts (it is incomplete or past its review date)" % cid)
+    for cid, conf in (led.get("control_confirmations") or {}).items():
+        if ledger.confirmation_problems(conf, today):
+            out.append("your confirmation of check %s is past its review date and needs answering again" % cid)
     for risk in (st.registers or {}).get("risks", []):
         review = (risk.get("acceptance") or {}).get("review_date")
         if risk["status"] == "ACCEPTED" and review and review < today.isoformat():
@@ -98,6 +101,11 @@ def _control_item(cid, rec, cat, root):
         item["action"] = ("If the project already does this, type /flight-check:audit --recheck %s (add --context FILE "
                           "saying where it happens). If it does not, I can add it (say \"fix it\"). If it is not needed "
                           "for this release, record that decision with /flight-check:track." % cid)
+    if cat.get("owner_question"):
+        # Only the owner can know this; answering the question is enough (it is recorded as the owner's word).
+        item["question"] = cat["owner_question"]
+        item["action"] = ("Answer this question: %s If the answer is yes, I record your answer as your confirmation "
+                          "(you approve it) and update the decision. %s" % (cat["owner_question"], item["action"]))
     if cat.get("verified_when"):
         item["needs"] = cat["verified_when"]
     return item
@@ -181,6 +189,8 @@ def items(st, root, today):
         return out
     led = st.ledger or {}
     accepted = {cid for cid, acc in (led.get("control_acceptances") or {}).items() if not ledger.acceptance_problems(acc, today)}
+    accepted |= {cid for cid, conf in (led.get("control_confirmations") or {}).items()
+                 if not ledger.confirmation_problems(conf, today)}
     cat = {c["id"]: c for c in catalog.controls()}
     for cid, rec in sorted((st.project.get("controls") or {}).items()):
         if cat.get(cid, {}).get("release_critical") and rec.get("state") in ("UNVERIFIED", "NOT_MET") and cid not in accepted:

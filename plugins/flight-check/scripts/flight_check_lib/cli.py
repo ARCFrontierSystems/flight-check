@@ -1,8 +1,10 @@
 """Command-line interface. Every command prints JSON (or text for `gate`) and exits non-zero on failure."""
 
 import argparse
+import contextlib
 import fnmatch
 import datetime
+import io
 import json
 import os
 import re
@@ -336,8 +338,62 @@ def cmd_init_run(args):
             "commit": _read_git_commit(os.path.abspath(args.root)) if args.root else None,
             "flight_check_version": VERSION, **({"scope": scope} if scope else {}),
             **({"quick": quick} if quick else {}),
+            **({"scanners": unblock.scanner_commands(root)} if root and quick is None else {}),
             **(_budget(root, args, len(scanned[0]), scope, quick) if scanned is not None else {}),
             **({"project_records": records} if records else {})})
+    return 0
+
+
+def cmd_redecide(args):
+    """Update the ship decision from the records alone (answers, acceptances, decisions recorded since the last audit),
+    when no file changed: a run that carries every domain forward and launches no agent, so it costs nothing."""
+    root = os.path.abspath(args.root)
+    state_dir = os.path.join(root, ".flight-check")
+    base = os.path.join(state_dir, "runs")
+    now = _now(args)
+    scope = _incremental_scope(state_dir, root, freshness.scan(root), now.date())
+    if scope["mode"] != "changed":
+        return _fail("there is no earlier audit to update (%s); type /flight-check:audit first" % "; ".join(scope["reasons"]))
+    if scope["changed_files"] or scope["reassess_domains"]:
+        _print({"ok": False, "files_changed": True, "changed_files": scope["changed_files"],
+                "reassess_domains": scope["reassess_domains"],
+                "message": "Files changed since the last audit, so updating the decision needs a check of those changes: "
+                           "type /flight-check:audit --changed. Nothing was started or spent."})
+        return 1
+    if not scope.get("decision_inputs_changed"):
+        _print({"ok": True, "nothing_to_update": True, "latest": scope.get("latest_readiness"),
+                "message": "The latest decision already reflects your records and files. Nothing was started."})
+        return 0
+    if _reusable_inventory(base, scope) is None:
+        return _fail("the last audit's inventory cannot be reused; type /flight-check:audit --changed")
+    ns = argparse.Namespace(base=base, root=root, suffix="decision", inventory_from=None, passes=1, quick=False,
+                            models=None, recheck=None, changed=True, now=args.now)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = cmd_init_run(ns)
+    start = json.loads(buf.getvalue() or "{}")
+    if code or not start.get("run_dir"):
+        return _fail("could not start the decision update: %s" % (start.get("error") or "unknown error"))
+    run_dir = start["run_dir"]
+    try:
+        run = load_json(os.path.join(base, scope["baseline_run_id"], "run.json"))
+    except InputError as exc:
+        return _fail("cannot read the last audit's run.json: %s" % exc)
+    run.update(run_id=start["run_id"], started_at=start["started_at"], mode="audit")
+    dump_json(os.path.join(run_dir, "run.json"), run)
+    led_path = os.path.join(state_dir, "ledger.json")
+    try:
+        result = finalize.finalize(run_dir, root, led_path, args.now)
+    except (InputError, ledger.LedgerError, state.StateError, lockfile.LockError) as exc:
+        return _fail(str(exc))
+    if not result["ok"]:
+        _print(result)
+        return 1
+    final = finalize.load_final(run_dir)
+    write_text(os.path.join(run_dir, "report.md"), render_md.render(final, None))
+    _print({"ok": True, "run_id": start["run_id"], "run_dir": run_dir, "report": os.path.join(run_dir, "report.md"),
+            "decision": final["gate"]["decision"], "reasons": final["gate"]["reasons"],
+            "updated_because": scope["decision_inputs_changed"], "cost": "none: no agent was launched"})
     return 0
 
 
@@ -517,7 +573,8 @@ def cmd_ledger_show(args):
         _print({"ok": True, "entries": sorted(({"id": e["id"], "status": e["status"], "severity": e["severity"], "domain": e["domain"],
                                                    "title": e["title"], "legal_status": _legal_status(args, e)}
                                                   for e in led["entries"].values()), key=lambda e: e["id"]),
-                "control_acceptances": led["control_acceptances"], "runs": led["runs"][-10:]})
+                "control_acceptances": led["control_acceptances"],
+                "control_confirmations": led.get("control_confirmations") or {}, "runs": led["runs"][-10:]})
     return 0
 
 
@@ -538,7 +595,8 @@ def _status_of(led, ref):
     if entry is not None:
         return {"status": entry["status"], "legal": (entry.get("legal") or {}).get("status")}
     acc = led["control_acceptances"].get(ref)
-    return {"accepted": "yes" if acc else "no"}
+    conf = (led.get("control_confirmations") or {}).get(ref)
+    return {"accepted": "yes" if acc else "no", "confirmed_by_owner": "yes" if conf else "no"}
 
 
 def _ledger_write(args, fn, command, ref, actor="user", reason=None):
@@ -563,6 +621,17 @@ def cmd_ledger_accept(args):
               "compensating_controls": args.compensating_controls, "review_date": args.review_date}
     return _ledger_write(args, lambda led, now: ledger.accept(led, args.ref, fields, now.strftime("%Y-%m-%dT%H:%M:%SZ"), now.date()),
                          "ledger accept", args.ref, reason=args.reason)
+
+
+def cmd_ledger_confirm(args):
+    return _ledger_write(args, lambda led, now: ledger.confirm(led, args.ref, args.answer, args.by,
+                                                            now.strftime("%Y-%m-%dT%H:%M:%SZ"), now.date(), args.review_date),
+                         "ledger confirm", args.ref, reason=args.answer)
+
+
+def cmd_ledger_unconfirm(args):
+    return _ledger_write(args, lambda led, now: ledger.revoke_confirmation(led, args.ref), "ledger unconfirm", args.ref,
+                         reason=args.note)
 
 
 def cmd_ledger_revoke(args):
@@ -1416,6 +1485,11 @@ def build_parser():
     s.add_argument("--detail", action="store_true", help="include explanation, impact, and quotes")
     s.set_defaults(func=cmd_findings)
 
+    s = sub.add_parser("redecide", help="update the ship decision from your records when no file changed (no agents, no cost)")
+    s.add_argument("--root", required=True)
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_redecide)
+
     s = sub.add_parser("validate", help="validate agent outputs in a run directory")
     s.add_argument("run_dir")
     s.set_defaults(func=cmd_validate)
@@ -1556,6 +1630,22 @@ def build_parser():
     s.add_argument("--note", required=True)
     s.add_argument("--now")
     s.set_defaults(func=cmd_ledger_revoke)
+
+    s = lsub.add_parser("confirm", help="record the owner's answer to a check only the owner can confirm")
+    s.add_argument("--ledger", required=True)
+    s.add_argument("--ref", required=True, help="control ID with an owner question, e.g. REL-BACKUP-RESTORE")
+    s.add_argument("--answer", required=True, help="the owner's answer, in their words")
+    s.add_argument("--by", required=True, help="who answered")
+    s.add_argument("--review-date", help="when to ask again (default: in %d days)" % ledger.CONFIRMATION_DAYS)
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_ledger_confirm)
+
+    s = lsub.add_parser("unconfirm", help="withdraw an owner confirmation")
+    s.add_argument("--ledger", required=True)
+    s.add_argument("--ref", required=True)
+    s.add_argument("--note", required=True)
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_ledger_unconfirm)
 
     s = lsub.add_parser("legal", help="update a finding's legal review status")
     s.add_argument("--ledger", required=True)

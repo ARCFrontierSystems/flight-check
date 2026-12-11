@@ -98,6 +98,15 @@ def _similar(a, b, threshold=0.6):
 _PASS_SUFFIX = re.compile(r"-p[2-9]$")
 
 
+_CONF_RANK = {c: i for i, c in enumerate(constants.CONFIDENCES)}
+
+
+def _uncertain_serious(f):
+    """Findings that hold up the release decision until they are confirmed or ruled out (see gate.decide)."""
+    return (f["severity"] == "CRITICAL" and f["confidence"] in ("POTENTIAL", "UNVERIFIED")) or \
+        (f["severity"] == "HIGH" and f["confidence"] == "UNVERIFIED")
+
+
 def _base_agent(agent):
     return _PASS_SUFFIX.sub("", agent)
 
@@ -355,8 +364,19 @@ def assemble(run_dir, overrides=None, carried=None):
             f["verification"]["original"] = original
             if f["severity"] == "INFORMATIONAL":
                 f["release_blocking"] = False
+        if v and v["verdict"] == "CONFIRMED" and v.get("adjusted_confidence") and _uncertain_serious(f) \
+                and _CONF_RANK[v["adjusted_confidence"]] < _CONF_RANK[f["confidence"]]:
+            # The verifier settled an uncertain serious finding by tracing it further: it may raise its confidence.
+            f["verification"]["original"] = {"severity": f["severity"], "confidence": f["confidence"]}
+            f["confidence"] = v["adjusted_confidence"]
         if v and v["verdict"] == "NEEDS_HUMAN":
             f["human_review"]["required"] = True
+        if f.get("release_blocking") and f["severity"] in ("MEDIUM", "LOW") and not (
+                v and v["verdict"] == "CONFIRMED" and v.get("release_blocking") is not False):
+            # A MEDIUM or LOW finding blocks release only when the verifier confirmed it as written, blocking included.
+            f["release_blocking"] = False
+            f["verification"]["release_blocking_dropped"] = (
+                "The reporting agent marked it release-blocking; the verifier did not confirm that it should block.")
         kept.append(f)
     if not verification.get("verdicts"):
         warnings.append("No verifier verdicts were recorded; findings are marked NOT_REVIEWED.")

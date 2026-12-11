@@ -30,7 +30,7 @@
 - **NOT_APPLICABLE** needs evidence of the searches that support it.
 - **Missing** controls are treated as UNVERIFIED.
 
-23 controls are **release-critical**. If one of them is UNVERIFIED, the ship gate cannot be better than BLOCKED — INSUFFICIENT EVIDENCE, unless a user explicitly accepts that risk.
+23 controls are **release-critical**. If one of them is UNVERIFIED, the ship gate cannot be better than BLOCKED — INSUFFICIENT EVIDENCE, unless a user explicitly accepts that risk. Five of them concern facts outside the code that only the owner can know (dependency scan results, production configuration, backup restores, storage settings in a provider's console, and claims about hosting); each has an `owner_question` in the catalog, and the owner's recorded answer (`ledger confirm`) counts as meeting the control. The gate reports those controls as "confirmed by the project owner", not as shown in the code, and the answer expires after 180 days.
 
 ## Severity and confidence
 
@@ -44,12 +44,12 @@ Computed in `flight_check_lib/gate.py`. The first matching rule wins; every appl
 
 1. **BLOCKED — CRITICAL RISK:** an open CRITICAL finding with CONFIRMED or LIKELY effective confidence.
 2. **BLOCKED — INSUFFICIENT EVIDENCE:** any of the following:
-   - an unaccepted release-critical control is UNVERIFIED;
+   - an unaccepted release-critical control is UNVERIFIED and not confirmed by the owner;
    - a domain was not assessed;
    - an open CRITICAL finding is only POTENTIAL or UNVERIFIED;
    - an open HIGH finding is UNVERIFIED;
    - a re-audit contradicted a recorded fix.
-3. **NOT READY — REMEDIATION REQUIRED:** an open release-blocking finding. This covers every CRITICAL finding, HIGH findings with CONFIRMED or LIKELY confidence, and other findings the agent marked with a stated rationale.
+3. **NOT READY — REMEDIATION REQUIRED:** an open release-blocking finding. This covers every CRITICAL finding, HIGH findings with CONFIRMED or LIKELY confidence, and MEDIUM or LOW findings the agent marked with a stated rationale and the verifier confirmed as blocking.
 4. **READY WITH ACCEPTED RISKS:** valid, unexpired, user-recorded acceptances are in effect.
 5. **READY FOR RELEASE:** none of the above.
 
@@ -57,7 +57,7 @@ Two rules limit what an acceptance can do:
 - **An accepted CRITICAL finding still blocks.** It is treated exactly like an open CRITICAL finding; the acceptance is recorded and shown, but never lifts the block.
 - **Acceptances count only from the next run.** An acceptance recorded after a run started is not counted for that run. The run's start is the earlier of its script-generated run ID and the `started_at` in `run.json`. Nothing recorded while an audit is in progress, by anyone, can change that audit's decision.
 
-Commands that record decisions (`ledger accept`, `revoke`, `legal`, `close`) are never pre-approved by a skill, so each one raises a permission prompt that the user must approve. The repository lint enforces this.
+Commands that record decisions (`ledger accept`, `revoke`, `confirm`, `unconfirm`, `legal`, `close`) are never pre-approved by a skill, so each one raises a permission prompt that the user must approve. The repository lint enforces this.
 
 Every decision carries a scope statement: it reflects only the evidence examined.
 
