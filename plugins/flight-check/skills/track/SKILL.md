@@ -11,7 +11,7 @@ disallowed-tools: WebFetch, WebSearch, Edit, NotebookEdit, Skill
 
 Records decisions **only the user can make**. Flight Check never accepts a risk, never records a counsel decision, and never closes a finding on its own initiative.
 
-Only `ledger show` is pre-approved. Every command that records a decision (`ledger accept`, `revoke`, `legal`, `close`, `mark`, and the `req`, `decision`, `risk`, `legal`, `profile`, and `applicability` commands below) raises a Claude Code permission prompt, so the user approves each one explicitly. Never ask the user to pre-allow those commands in their settings, and never try another way to record a decision when a prompt is declined.
+Only `ledger show` is pre-approved. Every command that records a decision (`ledger accept`, `revoke`, `confirm`, `unconfirm`, `legal`, `close`, `mark`, `redecide`, and the `req`, `decision`, `risk`, `legal`, `profile`, and `applicability` commands below) raises a Claude Code permission prompt, so the user approves each one explicitly. Never ask the user to pre-allow those commands in their settings, and never try another way to record a decision when a prompt is declined.
 
 Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the examples below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it; only that exact form is pre-approved. Run no other shell commands. Do not modify project files.
 
@@ -65,7 +65,9 @@ Explain how accepted risks affect the gate:
 - The best possible gate becomes "READY WITH ACCEPTED RISKS".
 - An acceptance stops counting when its review date passes.
 - **An accepted CRITICAL finding still blocks release.** The acceptance is recorded and shown, but the decision stays BLOCKED — CRITICAL RISK. Say so before recording one.
-- An acceptance counts from the next audit run onwards; it never changes a run that had already started when it was recorded.
+- An acceptance counts from the next audit run onwards; it never changes a run that had already started when it was recorded. When no file changed since the last audit, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py redecide --root <root>` makes that run at no cost (no agent runs); offer it after recording.
+
+**Owner confirmation instead of acceptance.** A few release-critical checks are about things outside the code that only the owner can know (backups and restores, production settings, storage settings in the provider's console, a vulnerability scan the user ran, claims about hosting). Their unblock items carry a `question`. When the user can truthfully answer yes, record their answer instead of an acceptance; the check then counts as met, labeled "confirmed by the project owner", and is asked again after six months: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py ledger confirm --ledger <ledger> --ref <control ID> --by "<who>" --answer "<their words>"`. Record only what the user said; to withdraw it, `ledger unconfirm --ledger <ledger> --ref <control ID> --note "<reason>"`. Checks the code must show are refused.
 
 To revoke: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py ledger revoke --ledger <ledger> --ref <ref> --note "<user's reason>"`.
 

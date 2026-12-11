@@ -34,7 +34,14 @@ All Flight Check commands are run explicitly. Claude never starts an audit on it
 - `--recheck ID,...`: re-examine specific controls, typically the release-critical ones the last decision could not verify, together with `--evidence` or `--context` that shows where each is met. It works like `--changed` and also reassesses the domains those controls belong to, so it costs a fraction of a full audit. Example: `/flight-check:audit --recheck SUPPLY-KNOWN-VULNS --evidence .flight-check/evidence/npm-audit.json`.
 - `--untrusted --out DIR`: for code you do not own or trust. See [hardened-mode.md](hardened-mode.md).
 
-A typical first audit ends in **BLOCKED — INSUFFICIENT EVIDENCE**, because some release-critical controls, such as dependency vulnerability status and tested restores, cannot be established from source code alone. That is intended. `/flight-check:status` (or `report --view unblock`) lists everything between the project and READY, each with its next step: the scanner command to run for your project's ecosystems and how to import its output, the control to re-check with `--recheck`, the finding to fix or the risk to accept with `/flight-check:track`.
+Some release-critical controls, such as dependency vulnerability status and tested restores, cannot be established from source code alone. Flight Check handles them in three ways so a ready project can reach READY:
+- **The vulnerability scan runs during the audit.** With your OK, the audit runs your project's own scanner (for example `npm audit` or `pip-audit`, which ask the package registry about known vulnerabilities) and reads its output. It is free and changes no files.
+- **Questions only you can answer are asked, not blocked on.** For backups and restores, production settings, storage settings in your provider's console, a scan you ran yourself, and claims about hosting, the audit asks you directly. A "yes" with a sentence of detail is recorded as your confirmation (`ledger confirm`), labeled "confirmed by the project owner" in every report, and asked again after six months. Checks the code must show cannot be confirmed this way.
+- **Getting to ready is one pass.** When the decision is not READY, the audit walks you through what is left: your answers, what Claude can fix, and risks you choose to accept (`/flight-check:track`). Then `redecide` updates the decision from your records, with no agent and no cost, when no file changed.
+
+`/flight-check:status` (or `report --view unblock`) lists anything still between the project and READY, each with its next step.
+
+The verifier also settles what would hold up a decision: a serious finding that is only possible or unverified is traced further and confirmed or ruled out, and a MEDIUM or LOW finding blocks release only when the verifier agrees it should.
 
 Before any agent starts, the audit tells you a rough usage estimate, scaled by project size, the number of domain agents it will run, `--passes`, the model tier, and whether it is a quick check. It is calibrated on Flight Check's measured audits, so treat it as a range, not a quote.
 
@@ -157,6 +164,8 @@ Three registers in `registers.json`. Records you add start as accepted (requirem
 | `decision add --title T --context C --decision D [--rationale R] [--assertion "statement the code should satisfy"]` | Record a decision |
 | `decision update --id DEC-0001 --status SUPERSEDED --superseded-by DEC-0002`, `decision list`, `decision assertions` | Change decisions; list the assertions of accepted decisions |
 | `risk add --title T --description D --domain payments --severity HIGH` or `risk add --from-finding FC-0007` | Record a risk |
+| `ledger confirm --ledger L --ref REL-BACKUP-RESTORE --by WHO --answer TEXT [--review-date YYYY-MM-DD]`, `ledger unconfirm --ledger L --ref ID --note TEXT` | Record or withdraw your answer to a check only you can confirm |
+| `redecide --root <project>` | Update the ship decision from your records when no file changed; launches no agent and costs nothing |
 | `risk accept --id RISK-0001 --reason R --owner O --date YYYY-MM-DD --scope S --compensating-controls C` | Accept a risk; severity does not change |
 | `risk update --id RISK-0001 --status MITIGATION_PLANNED`, `risk list`, `risk show --id` | Change or inspect risks |
 

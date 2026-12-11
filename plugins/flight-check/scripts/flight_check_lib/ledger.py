@@ -431,6 +431,50 @@ def accept(led, ref, fields, now_iso, today):
         led["control_acceptances"][ref] = acc
 
 
+CONFIRMATION_DAYS = 180  # an owner's answer about something outside the code is asked again after this long
+
+
+def confirmation_problems(conf, today):
+    """Reasons an owner confirmation does not count (empty list means it is valid)."""
+    if not conf:
+        return ["no confirmation recorded"]
+    problems = []
+    if conf.get("source") != "user":
+        problems.append("confirmation was not recorded from the owner's answer")
+    if len(str(conf.get("answer") or "").strip()) < 5 or len(str(conf.get("by") or "").strip()) < 2:
+        problems.append("confirmation needs an answer and who gave it")
+    try:
+        if _parse_date(conf["review_date"]) < today:
+            problems.append("review date %s has passed" % conf["review_date"])
+    except (KeyError, ValueError, TypeError):
+        problems.append("invalid review date")
+    return problems
+
+
+def confirm(led, ref, answer, by, now_iso, today, review_date=None):
+    """Record the owner's answer to a control's owner question: evidence from the owner, not from the code."""
+    control = catalog.control_by_id().get(ref)
+    if control is None:
+        raise LedgerError("unknown control %s" % ref)
+    if not control.get("owner_question"):
+        raise LedgerError("%s must be shown in the code or imported evidence; the owner's word cannot confirm it. "
+                          "Fix the gap, import evidence, or accept the risk instead." % ref)
+    if review_date is None:
+        review_date = (today + datetime.timedelta(days=CONFIRMATION_DAYS)).isoformat()
+    conf = {"answer": str(answer or "").strip(), "by": str(by or "").strip(), "date": today.isoformat(),
+            "review_date": review_date, "recorded_at": now_iso, "source": "user"}
+    problems = confirmation_problems(conf, today)
+    if problems:
+        raise LedgerError("cannot record confirmation: %s" % "; ".join(problems))
+    led.setdefault("control_confirmations", {})[ref] = conf
+
+
+def revoke_confirmation(led, ref):
+    if ref not in (led.get("control_confirmations") or {}):
+        raise LedgerError("control %s has no owner confirmation" % ref)
+    del led["control_confirmations"][ref]
+
+
 def revoke_acceptance(led, ref, note, now_iso):
     if ref.startswith("FC-"):
         _, entry = find_entry(led, ref)

@@ -129,7 +129,7 @@ Never report a contradiction without evidence. When the code shows neither compl
 
 ## Release blocking
 
-Set `release_blocking` to true when shipping with the issue would be irresponsible: every CRITICAL finding, and most HIGH findings with CONFIRMED or LIKELY confidence. For other severities, set it only with a `release_blocking_rationale`. INFORMATIONAL findings never block.
+Set `release_blocking` to true when shipping with the issue would be irresponsible: every CRITICAL finding, and most HIGH findings with CONFIRMED or LIKELY confidence. For other severities, set it only with a `release_blocking_rationale`; a MEDIUM or LOW finding blocks only if the verifier confirms it should. INFORMATIONAL findings never block.
 
 ## Legal and business classification
 
