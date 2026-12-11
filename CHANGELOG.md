@@ -4,6 +4,8 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-11
+
 Ready projects now reach READY much more easily.
 
 - **Questions instead of dead ends.** Five release-critical checks are about things outside the code that only you can know: dependency scan results, production settings, backups and restores, storage settings in your provider's console, and claims about hosting. Instead of blocking the release, the audit asks you. Your answer is recorded as your confirmation (`ledger confirm`), labeled "confirmed by the project owner" in every report, and asked again after six months. Checks the code must show cannot be confirmed this way.
