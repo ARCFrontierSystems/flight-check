@@ -30,6 +30,12 @@ PAGES = [
     {"id": "play-user-data", "url": "https://support.google.com/googleplay/android-developer/answer/10144311?hl=en", "kind": "article"},
     {"id": "play-payments", "url": "https://support.google.com/googleplay/android-developer/answer/9858738?hl=en", "kind": "article"},
     {"id": "play-ugc", "url": "https://support.google.com/googleplay/android-developer/answer/9876937?hl=en", "kind": "article"},
+    {"id": "chrome-web-store-policies", "url": "https://developer.chrome.com/docs/webstore/program-policies/policies", "kind": "cws-date"},
+    {"id": "microsoft-store-policies", "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies", "kind": "mss-version"},
+    {"id": "steam-ai-content", "url": "https://partner.steamgames.com/doc/gettingstarted/contentsurvey", "kind": "section",
+     "marker": "Pre-Generated:"},
+    {"id": "steam-microtransactions", "url": "https://partner.steamgames.com/doc/features/microtransactions", "kind": "section",
+     "marker": "In-Game Purchase Requirements"},
 ]
 
 
@@ -38,7 +44,7 @@ def text_of(html):
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
-def signal(kind, html):
+def signal(kind, html, marker=None):
     """The value to compare for one page, or None when the page no longer has the expected shape."""
     if kind == "apple-date":
         m = re.search(r"Last Updated:\s*(%s)" % MONTH_DATE, text_of(html))
@@ -47,6 +53,16 @@ def signal(kind, html):
         m = re.search(r"Starting (%s): New apps and app updates must target Android \d+ \(API level (\d+)\)" % MONTH_DATE,
                       text_of(html))
         return "%s: API level %s" % (m.group(1), m.group(2)) if m else None
+    if kind == "cws-date":
+        m = re.search(r"Last updated (\d{4}-\d{2}-\d{2}) UTC", text_of(html))
+        return m.group(1) if m else None
+    if kind == "mss-version":
+        m = re.search(r"Document version:\s*([\d.]+)", text_of(html))
+        return "version " + m.group(1) if m else None
+    if kind == "section":
+        text = text_of(html)
+        i = text.find(marker or "\0")
+        return ("sha256:" + hashlib.sha256(text[i:i + 1500].encode("utf-8")).hexdigest()) if i >= 0 else None
     if kind == "article":
         m = re.search(r'<div class="cc"[^>]*>(.*?)</article>', html, re.S)
         return ("sha256:" + hashlib.sha256(text_of(m.group(1)).encode("utf-8")).hexdigest()) if m else None
@@ -100,7 +116,7 @@ def main(argv=None):
     current = {}
     for page in PAGES:
         try:
-            current[page["id"]] = signal(page["kind"], fetch(page["url"]))
+            current[page["id"]] = signal(page["kind"], fetch(page["url"]), page.get("marker"))
         except Exception as exc:  # report every page, not only the first failure
             current[page["id"]] = exc
     state = load_state()

@@ -13,6 +13,8 @@ Store checks run only for the stores a project builds an app for:
 | Cross-platform app (Flutter, React Native, Expo, Capacitor) with both platforms | checked | checked |
 | Website, web app, progressive web app, backend, library, command-line tool | not checked | not checked |
 
+The same rule covers three more stores: **Chrome Web Store** (a browser extension: `manifest.json` with extension keys), **Microsoft Store** (a Windows package: `Package.appxmanifest`, a `.wapproj` project, or an `appx`/`msix` build target), and **Steam** (a game with `steam_appid.txt`, the Steamworks SDK or a binding, or SteamPipe build scripts). A project is checked only for the stores it builds for.
+
 The inventory agent must cite the build file that shows the platform. "Unknown" counts as not applicable for store domains, and Flight Check enforces this itself when it assembles results: any store finding for a store the project does not target is set aside as "platform not targeted", and that store's controls are reported as not applicable. Mentions of a store in documentation or plans do not count.
 
 If the app for a store is built from somewhere Flight Check cannot see, declare the domain applicable: ask `/flight-check:status`, or run `applicability override --domain google-play --classification applicable --reason "..."`.
@@ -22,6 +24,12 @@ If the app for a store is built from somewhere Flight Check cannot see, declare 
 Apple App Store (`app-store-apple`): in-app account deletion, in-app privacy policy link, permission purpose strings, privacy manifest (`PrivacyInfo.xcprivacy`), a privacy-focused login option next to social login, in-app purchase for digital goods, App Tracking Transparency before tracking, and user-generated content moderation.
 
 Google Play (`google-play`): target API level, account deletion in the app and through a web link, in-app privacy policy link, runtime permissions and prominent disclosure, Play Billing for digital goods, and user-generated content moderation.
+
+Chrome Web Store (`chrome-web-store`): Manifest V3, self-contained code with no remotely hosted logic, the narrowest permissions, and a privacy policy when the extension handles user data.
+
+Microsoft Store (`microsoft-store`): a privacy policy when the product handles personal information (Policy 10.5.1), capabilities that match the product (10.6), the Microsoft Store purchase API for games and Xbox products that sell digital goods (10.8.1), and disclosure and safeguards for live generative AI content (11.16).
+
+Steam (`steam`): in-game purchases through the Steam microtransaction API, and guardrails for AI content generated while the game runs.
 
 None of these controls is release-critical: a store gap makes the decision NOT READY only when it is also a security or privacy problem. Store console settings (App Store Connect, Play Console, the Data safety form, review notes, demo accounts) are outside the repository and reported as unverified areas.
 

@@ -1,10 +1,14 @@
 {
   "signals": {
     "apple-review-guidelines": "October 16, 2026",
+    "chrome-web-store-policies": "2025-05-22",
+    "microsoft-store-policies": "version 7.20",
     "play-account-deletion": "sha256:c8fee005db091f57a57cc9b4650efeb0e20c58042915f04bf4a9cafc6b7190fb",
     "play-payments": "sha256:3d8024bf1397f38eabd089269603c5f104bf0eafbc7fcd00d6ac76dadda1b4f5",
     "play-target-api": "August 31 2026: API level 36",
     "play-ugc": "sha256:a24b4bd044ec0f583139eb74329aa72f3a3611b8d3dc4f805ee60832ebd0a93a",
-    "play-user-data": "sha256:f68aeb6daa4c20038d3f1065a560f38d5cd1756b8ec0beae2c38e90d98cb895a"
+    "play-user-data": "sha256:f68aeb6daa4c20038d3f1065a560f38d5cd1756b8ec0beae2c38e90d98cb895a",
+    "steam-ai-content": "sha256:a358a68bca98d19a4d019b99355b6770dc6f92f26496d8969384875af5393866",
+    "steam-microtransactions": "sha256:dbf848c96ae3d586523bb647c9602605bbf30e395a97093699d3133bf94bb750"
   }
 }

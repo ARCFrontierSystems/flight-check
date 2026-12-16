@@ -70,6 +70,21 @@ class StoreGateTests(unittest.TestCase):
             self.assertFalse(kept & {APPLE, PLAY})
             self.assertTrue(all(s == "NOT_APPLICABLE" for c, s in ctl.items() if c.startswith(("APPLE-", "PLAY-"))))
 
+    def test_chrome_extension_gets_only_chrome_web_store_checks(self):
+        inv = inventory("no", "no")
+        for a in inv["applicability"]:
+            if a["domain"] == "chrome-web-store":
+                a.update(applicable="yes", evidence=[])
+        part = stores_part()
+        part["coverage"].append({"domain": "chrome-web-store", "status": "ASSESSED", "rationale": "Read manifest.json.",
+                                 "searches": ["Read manifest.json"]})
+        run_dir = helpers.write_run(parts=[helpers.base_part(), part], inventory=inv)
+        audit, _ = assemble.assemble(run_dir)
+        cov = {c["domain"]: c["status"] for c in audit["coverage"]}
+        self.assertEqual(cov["chrome-web-store"], "ASSESSED")
+        for d in (APPLE, PLAY, "microsoft-store", "steam"):
+            self.assertEqual(cov[d], "NOT_APPLICABLE", d)
+
     def test_owner_can_declare_a_store_applicable(self):
         over = {PLAY: {"classification": "applicable", "at": helpers.NOW, "reason": "Android build lives elsewhere"}}
         cov, _, kept, _ = self.run_audit(inventory("yes", "unknown"), overrides=over)
@@ -90,7 +105,8 @@ class StoreGateTests(unittest.TestCase):
         old = catalog.store_rules_status(reviewed + datetime.timedelta(days=rules["stale_after_days"] + 1))
         self.assertFalse(fresh[0]["stale"])
         self.assertTrue(old[0]["stale"])
-        self.assertEqual({s["domain"] for s in old}, {APPLE, PLAY})
+        self.assertEqual({s["domain"] for s in old},
+                         {APPLE, PLAY, "chrome-web-store", "microsoft-store", "steam"})
         self.assertIn("not a prediction", summary._store_note(old[0]))
         self.assertIn("out of date", summary._store_note(old[0]))
 
