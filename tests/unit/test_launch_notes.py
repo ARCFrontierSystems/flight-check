@@ -46,6 +46,8 @@ class LaunchAndNotesTests(unittest.TestCase):
         self.assertIn("| You can undo a bad release | Done | Tried on staging |", text)
         code, text = run_text("report", "--view", "summary", "--root", self.root)
         self.assertIn("Launch checklist: 2 of", text)
+        code, text = run_text("status", "--root", self.root)
+        self.assertIn("**Launch checklist:** 2 of 10 done or not needed", text)
 
     def test_release_notes_and_pr_comment(self):
         d = self.ok("report", "--view", "release-notes", "--root", self.root, "--format", "json")["data"]
@@ -59,6 +61,15 @@ class LaunchAndNotesTests(unittest.TestCase):
         code, text = run_text("report", "--view", "pr-comment", "--root", self.root)
         self.assertTrue(text.startswith("<!-- flight-check-pr-comment -->"))
         self.assertIn("New in this check (2):", text)
+        self.assertNotIn("Live site", text)
+        # After a live check, the comment and the summary mention it.
+        d = self.ok("live", "plan", "--root", self.root, "--url", "https://example.com", "--now", T1)["dir"]
+        with open(os.path.join(d, "home.head"), "w") as fh:
+            fh.write("HTTP/2 200\r\n\r\n")
+        self.ok("live", "analyze", "--root", self.root, "--dir", d)
+        for view in ("pr-comment", "summary"):
+            code, text = run_text("report", "--view", view, "--root", self.root)
+            self.assertIn("Live site example.com checked", text, view)
 
 
 if __name__ == "__main__":

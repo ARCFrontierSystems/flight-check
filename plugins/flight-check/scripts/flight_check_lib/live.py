@@ -311,6 +311,30 @@ def _finish(check_dir, p, items, resp):
     return doc
 
 
+def latest(state_dir):
+    """{"host", "checked_at", "failed", "items_failed"} of the most recent analyzed live check, or None."""
+    base = os.path.join(state_dir, "evidence", "live")
+    try:
+        names = sorted((n for n in os.listdir(base) if os.path.isfile(os.path.join(base, n, "live-check.json"))), reverse=True)
+    except OSError:
+        return None
+    for n in names:
+        try:
+            doc = load_json(os.path.join(base, n, "live-check.json"))
+            return {"host": doc["host"], "checked_at": doc["checked_at"], "failed": doc["counts"]["FAILED"],
+                    "items_failed": [i["title"] for i in doc["items"] if i["state"] == "FAILED"][:5]}
+        except (InputError, KeyError, TypeError):
+            continue
+    return None
+
+
+def summary_line(info):
+    if not info:
+        return None
+    return "Live site %s checked %s: %s" % (info["host"], info["checked_at"][:10],
+                                          ("%d thing(s) need attention" % info["failed"]) if info["failed"] else "nothing needed attention")
+
+
 def render_markdown(doc):
     mark = {"FAILED": "Needs attention", "PASSED": "Looks right", "NOT_CHECKED": "Not checked"}
     out = ["# Flight Check live check: %s" % doc["host"], "",

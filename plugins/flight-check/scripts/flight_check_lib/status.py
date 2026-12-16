@@ -236,6 +236,10 @@ def render_status(doc):
     out.append("- **Domains:** %d applicable, %d not applicable, %d uncertain%s" % (
         len(apps.get("applicable", [])), len(apps.get("not_applicable", [])), len(apps.get("uncertain", [])),
         (" (uncertain: %s)" % ", ".join(apps["uncertain"])) if apps.get("uncertain") else ""))
+    lc = s.get("launch")
+    if lc and any(lc[k] for k in launch.STATUSES):
+        out.append("- **Launch checklist:** %d of %d done or not needed, %d to do, %d not answered" % (
+            lc["done"] + lc["not_needed"], sum(lc.values()), lc["todo"], lc["unanswered"]))
     out += ["", "## What changed"]
     c = s["changes"]
     if c["available"]:

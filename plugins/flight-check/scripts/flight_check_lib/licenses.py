@@ -139,9 +139,87 @@ def _python(root, out, sources):
         return
 
 
+def detect_text(text):
+    """A license name from the text of a LICENSE file, or "" when it is not one Flight Check recognizes."""
+    t = " ".join((text or "")[:6000].split())
+    if "GNU AFFERO GENERAL PUBLIC LICENSE" in t.upper():
+        return "AGPL"
+    if "GNU LESSER GENERAL PUBLIC LICENSE" in t.upper():
+        return "LGPL"
+    if "GNU GENERAL PUBLIC LICENSE" in t.upper():
+        return "GPL"
+    if "Mozilla Public License" in t:
+        return "MPL-2.0"
+    if "Apache License" in t:
+        return "Apache-2.0"
+    if "Permission is hereby granted, free of charge" in t:
+        return "MIT"
+    if "Redistribution and use in source and binary forms" in t:
+        return "BSD"
+    if "Permission to use, copy, modify, and/or distribute this software for any purpose" in t:
+        return "ISC"
+    if "This is free and unencumbered software released into the public domain" in t:
+        return "Unlicense"
+    return ""
+
+
+def _license_file(folder):
+    for pattern in ("LICENSE*", "LICENCE*", "COPYING*", "license*"):
+        for path in sorted(glob.glob(os.path.join(folder, pattern))):
+            if os.path.isfile(path):
+                try:
+                    with open(path, encoding="utf-8", errors="replace") as fh:
+                        return detect_text(fh.read(6000))
+                except OSError:
+                    return ""
+    return ""
+
+
+def _swift(root, out, sources):
+    resolved = _json(os.path.join(root, "Package.resolved"))
+    if not isinstance(resolved, dict):
+        return
+    pins = resolved.get("pins") or (resolved.get("object") or {}).get("pins") or []
+    sources.append("Package.resolved")
+    for p in pins:
+        if not isinstance(p, dict):
+            continue
+        name = p.get("identity") or p.get("package") or ""
+        folder = os.path.join(root, ".build", "checkouts", name)
+        if not os.path.isdir(folder):
+            loc = p.get("location") or p.get("repositoryURL") or ""
+            folder = os.path.join(root, ".build", "checkouts", loc.rstrip("/").rsplit("/", 1)[-1].replace(".git", ""))
+        out.append({"ecosystem": "swift", "name": name, "version": (p.get("state") or {}).get("version") or "",
+                    "license": _license_file(folder) if os.path.isdir(folder) else "", "dev": False,
+                    "source": "Package.resolved" + ("" if os.path.isdir(folder) else " (package not downloaded in .build)")})
+
+
+def _dart(root, out, sources):
+    try:
+        with open(os.path.join(root, "pubspec.lock"), encoding="utf-8") as fh:
+            text = fh.read(2000000)
+    except OSError:
+        return
+    sources.append("pubspec.lock")
+    cache = os.environ.get("PUB_CACHE") or os.path.join(os.path.expanduser("~"), ".pub-cache")
+    for m in re.finditer(r"(?m)^  ([A-Za-z0-9_]+):\n((?:    .*\n?)+)", text.split("\nsdks:", 1)[0]):
+        name, body = m.group(1), m.group(2)
+        version = (re.search(r'version: "?([^"\n]+)"?', body) or [None, ""])[1]
+        hosted = re.search(r"source: hosted", body)
+        folder = ""
+        for host in ("pub.dev", "pub.dartlang.org"):
+            cand = os.path.join(cache, "hosted", host, "%s-%s" % (name, version))
+            if hosted and os.path.isdir(cand):
+                folder = cand
+                break
+        out.append({"ecosystem": "dart", "name": name, "version": version,
+                    "license": _license_file(folder) if folder else "", "dev": "direct dev" in body,
+                    "source": "pubspec.lock" + ("" if folder else " (package not in the local pub cache)")})
+
+
 def scan(root):
     out, sources = [], []
-    for fn in (_npm, _composer, _python):
+    for fn in (_npm, _composer, _python, _swift, _dart):
         fn(root, out, sources)
     seen, packages = set(), []
     for p in out:
@@ -151,7 +229,7 @@ def scan(root):
             packages.append(dict(p, category=classify(p["license"])))
     packages.sort(key=lambda p: (p["ecosystem"], p["name"].lower()))
     not_covered = [m for m, eco in (("Cargo.lock", "Rust"), ("go.mod", "Go"), ("Gemfile.lock", "Ruby"),
-                                    ("pom.xml", "Java"), ("Package.resolved", "Swift"), ("pubspec.lock", "Dart"))
+                                    ("pom.xml", "Java"))
                    if os.path.exists(os.path.join(root, m))]
     shipped = [p for p in packages if not p["dev"]]
     review = [p for p in shipped if p["category"] in REVIEW]

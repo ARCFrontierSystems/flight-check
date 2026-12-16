@@ -55,5 +55,42 @@ class LicenseTests(unittest.TestCase):
             self.assertNotIn(word, text.lower())
 
 
+class SwiftDartLicenseTests(unittest.TestCase):
+    def test_swift_and_dart_from_downloaded_packages(self):
+        root = tempfile.mkdtemp(prefix="flight-check-lic2-")
+        self.addCleanup(shutil.rmtree, root, True)
+        with open(os.path.join(root, "Package.resolved"), "w") as fh:
+            json.dump({"pins": [{"identity": "swift-log", "location": "https://example.com/apple/swift-log.git",
+                                 "state": {"version": "1.5.0"}},
+                                {"identity": "missing-pkg", "location": "https://example.com/x/missing-pkg", "state": {}}],
+                       "version": 2}, fh)
+        os.makedirs(os.path.join(root, ".build", "checkouts", "swift-log"))
+        with open(os.path.join(root, ".build", "checkouts", "swift-log", "LICENSE.txt"), "w") as fh:
+            fh.write("Apache License\nVersion 2.0, January 2004\n")
+        with open(os.path.join(root, "pubspec.lock"), "w") as fh:
+            fh.write('packages:\n  http:\n    dependency: "direct main"\n    source: hosted\n    version: "1.2.0"\n'
+                     '  lints:\n    dependency: "direct dev"\n    source: hosted\n    version: "3.0.0"\nsdks:\n  dart: ">=3.0.0"\n')
+        cache = os.path.join(root, "pubcache")
+        os.makedirs(os.path.join(cache, "hosted", "pub.dev", "http-1.2.0"))
+        with open(os.path.join(cache, "hosted", "pub.dev", "http-1.2.0", "LICENSE"), "w") as fh:
+            fh.write("Redistribution and use in source and binary forms, with or without modification, are permitted")
+        old = os.environ.get("PUB_CACHE")
+        os.environ["PUB_CACHE"] = cache
+        try:
+            doc = licenses.scan(root)
+        finally:
+            if old is None:
+                del os.environ["PUB_CACHE"]
+            else:
+                os.environ["PUB_CACHE"] = old
+        by = {p["name"]: p for p in doc["packages"]}
+        self.assertEqual((by["swift-log"]["license"], by["swift-log"]["category"]), ("Apache-2.0", "permissive"))
+        self.assertEqual(by["missing-pkg"]["category"], "unknown")
+        self.assertIn("not downloaded", by["missing-pkg"]["source"])
+        self.assertEqual((by["http"]["license"], by["lints"]["dev"]), ("BSD", True))
+        self.assertEqual(doc["not_covered"], [])
+        self.assertEqual(licenses.detect_text("GNU AFFERO GENERAL PUBLIC LICENSE Version 3"), "AGPL")
+
+
 if __name__ == "__main__":
     unittest.main()

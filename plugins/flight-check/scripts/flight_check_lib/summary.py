@@ -6,7 +6,7 @@ reads Flight Check's records; it adds no judgement of its own and is not a certi
 
 import datetime
 
-from . import catalog, constants, launch, legal, plain
+from . import catalog, constants, launch, legal, live, plain
 from .render_md import md
 
 MAX_TOP = 5
@@ -47,6 +47,7 @@ def build(st, readiness, applicable):
         "accepted_risks": sum(1 for e in entries if e["status"] == "ACCEPTED_RISK"),
         "legal_questions": len(legal.open_items(regs)) if regs else 0,
         "launch": _launch_counts(st),
+        "live": live.latest(st.state_dir),
         "store_notes": [_store_note(s) for s in catalog.store_rules_status(datetime.date.today())
                         if s["domain"] in applicable],
         "scope": SCOPE,
@@ -104,6 +105,8 @@ def render_markdown(doc):
             "- Questions waiting for legal or business review: %d" % d["legal_questions"]]
     if _launch_line(d):
         out.append("- " + _launch_line(d))
+    if live.summary_line(d.get("live")):
+        out.append("- " + md(live.summary_line(d["live"])))
     out.append("")
     out += ["_%s_" % md(n) for n in d.get("store_notes") or []]
     out += ["", "_%s_" % d["scope"], ""] if d.get("store_notes") else ["_%s_" % d["scope"], ""]
@@ -130,7 +133,8 @@ def render_pdf(doc, page_size="letter"):
               + ["Fixed: %s (%s)" % (f["title"], f["area"]) for f in d["fixed_recent"]]
               + ["Risks the team chose to accept: %d" % d["accepted_risks"],
                  "Questions waiting for legal or business review: %d" % d["legal_questions"]]
-              + ([_launch_line(d)] if _launch_line(d) else []))
+              + ([_launch_line(d)] if _launch_line(d) else [])
+              + ([live.summary_line(d["live"])] if live.summary_line(d.get("live")) else []))
     for n in d.get("store_notes") or []:
         p.paragraph(n, size=8.5, gray=0.35)
     p.paragraph(d["scope"], size=8.5, gray=0.35)

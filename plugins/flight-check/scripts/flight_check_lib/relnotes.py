@@ -6,7 +6,7 @@ current decision. pr-comment: one short comment for a pull request: the decision
 latest audit.
 """
 
-from . import catalog, constants, plain
+from . import catalog, constants, live, plain
 from .render_md import md
 
 _READY = (constants.GATE_READY, constants.GATE_READY_ACCEPTED)
@@ -98,7 +98,7 @@ def build_pr_comment(st):
                          "run_id": run},
             "new_in_this_check": new[:10], "new_total": len(new),
             "open_by_severity": {s: sum(1 for e in open_f if e["severity"] == s) for s in constants.SEVERITIES},
-            "scope": SCOPE}
+            "live": live.latest(st.state_dir), "scope": SCOPE}
 
 
 MARKER = "<!-- flight-check-pr-comment -->"
@@ -116,5 +116,8 @@ def render_pr_comment(doc):
             out.append("- and %d more" % (d["new_total"] - len(d["new_in_this_check"])))
     else:
         out.append("No new issues in this check.")
-    out += ["", "Open in total: %s." % (counts or "none"), "", "_%s_" % d["scope"], ""]
+    out += ["", "Open in total: %s." % (counts or "none")]
+    if live.summary_line(d.get("live")):
+        out.append("%s." % md(live.summary_line(d["live"])))
+    out += ["", "_%s_" % d["scope"], ""]
     return "\n".join(out)
