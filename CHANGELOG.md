@@ -4,6 +4,10 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-16
+
+Flight Check now checks your live site, covers five stores, and helps with the rest of a launch.
+
 - **More stores: Chrome Web Store, Microsoft Store, and Steam.** Browser extensions, Windows apps and games packaged for the Microsoft Store, and Steam games now get store readiness checks built from each store's current policy pages: Manifest V3, self-contained code, and narrow permissions for extensions; privacy policy, capabilities, purchase APIs, and AI disclosure for the Microsoft Store; Steam Wallet purchases and AI guardrails for Steam. As before, a project is checked only for the stores it builds for.
 - **Live check and launch progress everywhere.** The readiness summary and the pull request comment say when the live site was last checked and how many things needed attention, and `/flight-check:status` shows launch checklist progress.
 - **Pre-launch checklist.** Ten questions about things outside the code that a launch needs, such as a support contact, email deliverability, error monitoring, uptime, and a rollback plan. Ask "what do I still need before launch?"; your answers are recorded and never change the release decision.
