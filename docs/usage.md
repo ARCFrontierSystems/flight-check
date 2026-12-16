@@ -167,6 +167,10 @@ Three registers in `registers.json`. Records you add start as accepted (requirem
 | `risk add --title T --description D --domain payments --severity HIGH` or `risk add --from-finding FC-0007` | Record a risk |
 | `ledger confirm --ledger L --ref REL-BACKUP-RESTORE --by WHO --answer TEXT [--review-date YYYY-MM-DD]`, `ledger unconfirm --ledger L --ref ID --note TEXT` | Record or withdraw your answer to a check only you can confirm |
 | `redecide --root <project>` | Update the ship decision from your records when no file changed; launches no agent and costs nothing |
+| `report --view launch --root <project>`, `launch set --root <project> --id ITEM --status done\|not_needed\|todo [--note TEXT] [--by WHO]` | Pre-launch checklist of things outside the code (support contact, email deliverability, error monitoring, uptime, rollback, on-call, renewals, live payments, analytics consent, store listing); your answers never change the release decision |
+| `report --view release-notes --root <project> [--since YYYY-MM-DD]` | What changed in Flight Check's records since the last ready decision (or the date): fixed issues, new open issues, accepted risks, owner confirmations, and the current decision |
+| `report --view pr-comment --root <project>` | A short pull request comment: the decision and the issues first seen in the latest check (used by the pull request workflow) |
+| `licenses --root <project>` | Dependency license inventory from `package-lock.json`, `node_modules`, `composer.lock`, and a project virtual environment, read offline; writes `.flight-check/evidence/licenses.json` and `.md`. Lists copyleft, network copyleft, source-available, and unknown licenses as questions for review, never as conclusions |
 | `live plan --root <project> --url URL`, `live analyze --root <project> --dir DIR` | Live check of the deployed site: list the read-only requests (sends nothing), then analyze the saved responses offline. See [live-check.md](live-check.md) |
 | `risk accept --id RISK-0001 --reason R --owner O --date YYYY-MM-DD --scope S --compensating-controls C` | Accept a risk; severity does not change |
 | `risk update --id RISK-0001 --status MITIGATION_PLANNED`, `risk list`, `risk show --id` | Change or inspect risks |
@@ -325,6 +329,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -413,6 +418,19 @@ jobs:
       - name: Summary on the workflow run
         if: always()
         run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" report --view summary --root . >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment on the pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" report --view pr-comment --root . > "$RUNNER_TEMP/flight-check-comment.md" || exit 0
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- flight-check-pr-comment -->"))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/flight-check-comment.md"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/flight-check-comment.md"
+          fi
       - name: Findings for code scanning
         if: always()
         run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" sarif --root . --out flight-check.sarif
@@ -425,6 +443,7 @@ jobs:
         run: python3 "$RUNNER_TEMP/flight-check-tool/plugins/flight-check/scripts/flight_check.py" release-check --root . --mode warn
 ```
 
+- **The pull request comment.** One comment with the release decision and the issues first seen in this check, updated on each push instead of adding a new one. Remove that step and `pull-requests: write` if you do not want it.
 - **Blocking merges.** Change the last step to `--mode require` and make the `flight-check` job a required status check in your branch protection rules. A blocked pull request shows why in the workflow summary.
 - **Keeping the result.** The audit's records change only on the runner. To keep them, commit the updated `.flight-check/` files from a local audit before merging, as described under [Release check](#release-check).
 - Replace the `upload-sarif` placeholder as described under [Findings in GitHub code scanning](#findings-in-github-code-scanning-sarif); remove those two steps if you do not use code scanning.

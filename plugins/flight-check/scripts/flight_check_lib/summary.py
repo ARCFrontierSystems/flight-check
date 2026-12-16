@@ -6,7 +6,7 @@ reads Flight Check's records; it adds no judgement of its own and is not a certi
 
 import datetime
 
-from . import catalog, constants, legal, plain
+from . import catalog, constants, launch, legal, plain
 from .render_md import md
 
 MAX_TOP = 5
@@ -46,10 +46,26 @@ def build(st, readiness, applicable):
                          for e in fixed[:MAX_FIXED]],
         "accepted_risks": sum(1 for e in entries if e["status"] == "ACCEPTED_RISK"),
         "legal_questions": len(legal.open_items(regs)) if regs else 0,
+        "launch": _launch_counts(st),
         "store_notes": [_store_note(s) for s in catalog.store_rules_status(datetime.date.today())
                         if s["domain"] in applicable],
         "scope": SCOPE,
     }
+
+
+def _launch_counts(st):
+    try:
+        d = launch.build(st.state_dir)
+    except launch.LaunchError:
+        return None
+    if not any(d["counts"][s] for s in launch.STATUSES):
+        return None  # never answered: not worth a line
+    return {"ready": d["counts"]["done"] + d["counts"]["not_needed"], "total": d["total"], "todo": d["counts"]["todo"]}
+
+
+def _launch_line(d):
+    lc = d.get("launch")
+    return ("Launch checklist: %d of %d items done or not needed" % (lc["ready"], lc["total"])) if lc else None
 
 
 def _store_note(s):
@@ -85,7 +101,10 @@ def render_markdown(doc):
             "- Issues fixed and confirmed: %d" % d["fixed_total"]]
     out += ["  - %s (%s)" % (md(f["title"]), md(f["area"])) for f in d["fixed_recent"]]
     out += ["- Risks the team chose to accept: %d" % d["accepted_risks"],
-            "- Questions waiting for legal or business review: %d" % d["legal_questions"], ""]
+            "- Questions waiting for legal or business review: %d" % d["legal_questions"]]
+    if _launch_line(d):
+        out.append("- " + _launch_line(d))
+    out.append("")
     out += ["_%s_" % md(n) for n in d.get("store_notes") or []]
     out += ["", "_%s_" % d["scope"], ""] if d.get("store_notes") else ["_%s_" % d["scope"], ""]
     return "\n".join(out)
@@ -110,7 +129,8 @@ def render_pdf(doc, page_size="letter"):
     p.bullets(["Issues fixed and confirmed: %d" % d["fixed_total"]]
               + ["Fixed: %s (%s)" % (f["title"], f["area"]) for f in d["fixed_recent"]]
               + ["Risks the team chose to accept: %d" % d["accepted_risks"],
-                 "Questions waiting for legal or business review: %d" % d["legal_questions"]])
+                 "Questions waiting for legal or business review: %d" % d["legal_questions"]]
+              + ([_launch_line(d)] if _launch_line(d) else []))
     for n in d.get("store_notes") or []:
         p.paragraph(n, size=8.5, gray=0.35)
     p.paragraph(d["scope"], size=8.5, gray=0.35)

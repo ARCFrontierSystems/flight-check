@@ -53,7 +53,7 @@ class StatusTests(ProjectTestCase):
         for view in status.VIEWS:
             code, text = run_text("report", "--view", view, "--root", self.root, "--now", T3)
             self.assertEqual(code, 0, (view, text))
-            self.assertTrue(text.startswith("# Flight Check"), view)
+            self.assertTrue(text.startswith("<!-- flight-check-pr-comment -->" if view == "pr-comment" else "# Flight Check"), view)
         fid = state.load(self.sd, root=self.root).ledger["entries"]
         fid = sorted(e["id"] for e in fid.values())[0]
         code, out = run_cli("report", "--view", "findings", "--id", fid, "--root", self.root, "--format", "json", "--out", "finding.json")

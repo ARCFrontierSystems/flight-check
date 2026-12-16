@@ -4,6 +4,11 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+- **More stores: Chrome Web Store, Microsoft Store, and Steam.** Browser extensions, Windows apps and games packaged for the Microsoft Store, and Steam games now get store readiness checks built from each store's current policy pages: Manifest V3, self-contained code, and narrow permissions for extensions; privacy policy, capabilities, purchase APIs, and AI disclosure for the Microsoft Store; Steam Wallet purchases and AI guardrails for Steam. As before, a project is checked only for the stores it builds for.
+- **Pre-launch checklist.** Ten questions about things outside the code that a launch needs, such as a support contact, email deliverability, error monitoring, uptime, and a rollback plan. Ask "what do I still need before launch?"; your answers are recorded and never change the release decision.
+- **Release notes.** `report --view release-notes` lists what changed since the last ready decision: fixed issues, new open issues, accepted risks, and owner confirmations.
+- **Pull request comments.** The pull request workflow in `docs/usage.md` now posts one comment with the release decision and the issues first seen in the check, and updates it on each push.
+- **Dependency license check.** Audits read the licenses dependencies declare in `package-lock.json`, `node_modules`, `composer.lock`, and a project virtual environment, offline, and flag copyleft, network copyleft, source-available, and unknown licenses as questions for review (`licenses --root`). It never says a license is violated and is not legal advice.
 - **Live check of the deployed site.** Flight Check can now check what your live site actually serves, not just your code. Say "check my live site" or add `--live https://your-site` to an audit. With your OK, Claude sends a short, fixed list of read-only requests to that one site, and Flight Check analyzes the answers offline: HTTPS and redirect, security headers, sign-in cookie settings, exposed `.env` and `.git` files, debug and admin pages, error pages that leak details, privacy and terms pages, and accessibility basics. Results become evidence for the audit. Flight Check's own script still never goes online. See `docs/live-check.md`.
 
 ## [1.3.0] — 2026-12-11

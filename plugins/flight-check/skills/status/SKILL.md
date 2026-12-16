@@ -2,13 +2,13 @@
 name: status
 description: Answer questions about the project from Flight Check's records, in plain English: is it ready to release, what is wrong and how to fix it, what changed, open risks, requirements, decisions, legal questions. Use when the user asks what Flight Check found or what their project still needs. Changes nothing.
 argument-hint: "[question, e.g. \"what does my project still need?\"] [--out DIR]"
-allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py status *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py changes *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py ledger show *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py release-check *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py sarif *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py later *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py settings *)
+allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py status *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py changes *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py ledger show *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py release-check *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py sarif *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py later *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py settings *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py licenses *)
 disallowed-tools: WebFetch, WebSearch, Edit, Write, NotebookEdit, Skill, Agent
 ---
 
 # Flight Check status
 
-Answers questions about the project **only from Flight Check's records and the commands below**. It never changes the project or Flight Check's records, starts an audit, or reads project files itself. The only things it writes are the user's own preferences on this machine, when the user asks: a reminder, a spending limit, or a model tier.
+Answers questions about the project **only from Flight Check's records and the commands below**. It never changes the project or Flight Check's records, starts an audit, or reads project files itself. The only things it writes are the user's own preferences on this machine, when the user asks (a reminder, a spending limit, or a model tier), report files under `.flight-check/reports/`, and the license inventory under `.flight-check/evidence/`.
 
 Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the table below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it. Run no other shell commands.
 
@@ -38,6 +38,10 @@ Question: `$ARGUMENTS`
 | "Export findings for GitHub", "make a SARIF file" | `sarif --root <root> --out flight-check.sarif` (written to `.flight-check/reports/`; usage.md shows the workflow that uploads it) |
 | "What personal data do we collect?", "make a data map", "where does user data go?", "what do I need for a privacy policy?" | `report --view data-map --root <root>`; for a file, add `--out data-map.md` or `--format pdf --out data-map.pdf`. Say it lists only what the latest audit found in the code, with evidence, and is a factual inventory, not legal advice. If it says no audit recorded a data map, suggest `/flight-check:audit` |
 | "A summary for my manager", "something to share with a client or investor", "a one-page readiness report" | `report --view summary --root <root>` to show it; for a file to share, `report --view summary --root <root> --format pdf --out readiness-summary.pdf` (add `--a4` for A4 paper) or `--out readiness-summary.md`. Say where the file was written and that it is built from Flight Check's records, not a certification |
+| "What do I still need before launch?", "launch checklist" | `report --view launch --root <root>`; for unanswered items, ask the questions; recording answers is `/flight-check:track` (launch checklist). Say these items never change the release decision |
+| "Release notes", "what changed since the last release?" | `report --view release-notes --root <root>` (add `--since YYYY-MM-DD` for another start; `--out release-notes.md` for a file) |
+| "What licenses do our dependencies use?", "any license problems?" | `licenses --root <root>`; relay the counts and the `review` items with their `why`, as questions to check, never as violations; say it is not legal advice and that ecosystems in `not_covered` were not read. Offer `/flight-check:legal-packet` if the user wants counsel's view |
+| "Check my live site", "is my production site set up right?" | not this skill: `/flight-check:live <address>` |
 | "Save a report", "export the risk register" | the matching `report --view … --root <root> --out <name>.md` (or `--format json --out <name>.json`); files go to `.flight-check/reports/` |
 
 Combine a few commands when one question needs them. Run each command once; do not repeat it to "double-check".
