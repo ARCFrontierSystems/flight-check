@@ -5,10 +5,11 @@ All Flight Check commands are run explicitly. Claude never starts an audit on it
 ## `/flight-check:audit`
 
 ```
-/flight-check:audit [path] [--quick | --full] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models TIER] [--untrusted --out DIR]
+/flight-check:audit [path] [--quick | --full] [--live URL] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models TIER] [--untrusted --out DIR]
 ```
 
 - `path`: the project to audit. Defaults to the current directory.
+- `--live URL`: also check the deployed site at this address with a few read-only requests, after you confirm you run it or may test it. Its results become evidence for this audit. See [live-check.md](live-check.md).
 - `--context FILE`: project context the code cannot reveal. Without it, those questions are reported as unknown or as questions for review, never assumed. Example:
 
   ```markdown
@@ -166,6 +167,7 @@ Three registers in `registers.json`. Records you add start as accepted (requirem
 | `risk add --title T --description D --domain payments --severity HIGH` or `risk add --from-finding FC-0007` | Record a risk |
 | `ledger confirm --ledger L --ref REL-BACKUP-RESTORE --by WHO --answer TEXT [--review-date YYYY-MM-DD]`, `ledger unconfirm --ledger L --ref ID --note TEXT` | Record or withdraw your answer to a check only you can confirm |
 | `redecide --root <project>` | Update the ship decision from your records when no file changed; launches no agent and costs nothing |
+| `live plan --root <project> --url URL`, `live analyze --root <project> --dir DIR` | Live check of the deployed site: list the read-only requests (sends nothing), then analyze the saved responses offline. See [live-check.md](live-check.md) |
 | `risk accept --id RISK-0001 --reason R --owner O --date YYYY-MM-DD --scope S --compensating-controls C` | Accept a risk; severity does not change |
 | `risk update --id RISK-0001 --status MITIGATION_PLANNED`, `risk list`, `risk show --id` | Change or inspect risks |
 

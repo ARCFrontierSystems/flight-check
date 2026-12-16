@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, ledger, legal, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
+from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, ledger, legal, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
 from .jsonio import InputError, dump_json, load_json, write_bytes, write_text
 
 
@@ -394,6 +394,34 @@ def cmd_redecide(args):
     _print({"ok": True, "run_id": start["run_id"], "run_dir": run_dir, "report": os.path.join(run_dir, "report.md"),
             "decision": final["gate"]["decision"], "reasons": final["gate"]["reasons"],
             "updated_because": scope["decision_inputs_changed"], "cost": "none: no agent was launched"})
+    return 0
+
+
+def cmd_live_plan(args):
+    state_dir = os.path.join(os.path.abspath(args.root), ".flight-check")
+    try:
+        doc = live.plan(state_dir, args.url, _now(args))
+    except live.LiveError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "dir": doc["dir"], "host": doc["host"], "requests": doc["requests"], "command": doc["command"],
+            "note": "Run the command exactly as given, once, after the user agrees. Then run live analyze --dir."})
+    return 0
+
+
+def cmd_live_analyze(args):
+    base = os.path.realpath(os.path.join(os.path.abspath(args.root), ".flight-check", "evidence", "live"))
+    check_dir = os.path.realpath(args.dir)
+    if os.path.dirname(check_dir) != base:
+        return _fail("--dir must be a live check directory under %s" % base)
+    try:
+        doc = live.analyze(check_dir)
+    except live.LiveError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "evidence": os.path.join(check_dir, "live-check.json"),
+            "report": os.path.join(check_dir, "live-check.md"), "counts": doc["counts"],
+            "needs_attention": [{"id": i["id"], "title": i["title"], "detail": i["detail"], "domain": i["domain"]}
+                                for i in doc["items"] if i["state"] == "FAILED"],
+            "not_checked": [i["title"] for i in doc["items"] if i["state"] == "NOT_CHECKED"], "scope": doc["scope"]})
     return 0
 
 
@@ -1484,6 +1512,19 @@ def build_parser():
     s.add_argument("--legal", action="store_true", help="only findings with a legal/business classification")
     s.add_argument("--detail", action="store_true", help="include explanation, impact, and quotes")
     s.set_defaults(func=cmd_findings)
+
+    lvp = sub.add_parser("live", help="check the deployed site with a few read-only requests (run by Claude, analyzed offline)")
+    lvsub = lvp.add_subparsers(dest="live_command")
+    lvsub.required = True
+    s = lvsub.add_parser("plan", help="list the requests and the one curl command that makes them; sends nothing")
+    s.add_argument("--root", required=True)
+    s.add_argument("--url", required=True)
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_live_plan)
+    s = lvsub.add_parser("analyze", help="read the saved responses and write live-check.json and live-check.md")
+    s.add_argument("--root", required=True)
+    s.add_argument("--dir", required=True)
+    s.set_defaults(func=cmd_live_analyze)
 
     s = sub.add_parser("redecide", help="update the ship decision from your records when no file changed (no agents, no cost)")
     s.add_argument("--root", required=True)

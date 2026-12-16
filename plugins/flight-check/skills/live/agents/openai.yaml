@@ -1,0 +1,3 @@
+# Codex settings for this skill (Claude Code uses the SKILL.md frontmatter instead).
+policy:
+  allow_implicit_invocation: true

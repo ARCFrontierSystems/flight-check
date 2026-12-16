@@ -4,6 +4,8 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+- **Live check of the deployed site.** Flight Check can now check what your live site actually serves, not just your code. Say "check my live site" or add `--live https://your-site` to an audit. With your OK, Claude sends a short, fixed list of read-only requests to that one site, and Flight Check analyzes the answers offline: HTTPS and redirect, security headers, sign-in cookie settings, exposed `.env` and `.git` files, debug and admin pages, error pages that leak details, privacy and terms pages, and accessibility basics. Results become evidence for the audit. Flight Check's own script still never goes online. See `docs/live-check.md`.
+
 ## [1.3.0] — 2026-12-11
 
 Ready projects now reach READY much more easily.

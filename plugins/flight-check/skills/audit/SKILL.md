@@ -1,10 +1,10 @@
 ---
 name: audit
 description: Evidence-first ship-readiness audit: security, privacy, legal/business, compliance readiness, accessibility, reliability, production readiness. Deterministic ship gate and report.
-argument-hint: "[path] [--quick | --full] [--untrusted] [--out DIR] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models economy|balanced|thorough]"
+argument-hint: "[path] [--quick | --full] [--untrusted] [--out DIR] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models economy|balanced|thorough] [--live https://your-site]"
 disable-model-invocation: true
 model: sonnet
-allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py validate *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py save-reply *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py finalize *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py render *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Edit(./.flight-check/runs/**)
+allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py validate *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py save-reply *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py finalize *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py render *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Edit(./.flight-check/runs/**)
 disallowed-tools: WebFetch, WebSearch, Edit, NotebookEdit, Skill
 ---
 
@@ -23,7 +23,7 @@ The question: **"Based on the evidence available in this project, what could pre
 7. **Do not invent findings, evidence, or summaries.** You may transcribe, validate, and organize what the agents and the script return. You must not add findings of your own.
 8. **Never record decisions.** Do not run any `ledger` command during an audit. Accepting risks, recording counsel decisions, and closing findings belong to the user, through `/flight-check:track`. An acceptance recorded after this run started does not count for this run's ship decision anyway.
 
-Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the examples below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it; only that exact form is pre-approved. Do not run any other shell command, except the vulnerability scanner the user agrees to in step 1. The script is pre-approved only while this skill's first turn lasts. After the agents return, the user may be asked to approve it, and in non-interactive sessions it is denied unless allowed in settings. If a call is denied, do not try another way. Tell the user to allow the five subcommands an audit uses, `Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *)`, `... validate *`, `... save-reply *`, `... finalize *`, and `... render *` (for example by choosing "always allow" at the prompt, or by adding them to `permissions.allow` in their settings). Tell them that the partial results stay in the run directory and that re-running `/flight-check:audit` afterwards starts a complete new run. Then follow "If the script cannot run".
+Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the examples below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it; only that exact form is pre-approved. Do not run any other shell command, except the vulnerability scanner the user agrees to in step 1 and the live check command the user agrees to ("Live check"). The script is pre-approved only while this skill's first turn lasts. After the agents return, the user may be asked to approve it, and in non-interactive sessions it is denied unless allowed in settings. If a call is denied, do not try another way. Tell the user to allow the five subcommands an audit uses, `Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *)`, `... validate *`, `... save-reply *`, `... finalize *`, and `... render *` (for example by choosing "always allow" at the prompt, or by adding them to `permissions.allow` in their settings). Tell them that the partial results stay in the run directory and that re-running `/flight-check:audit` afterwards starts a complete new run. Then follow "If the script cannot run".
 
 ## 0. Parse the request
 
@@ -34,6 +34,7 @@ Arguments: `$ARGUMENTS`
 - `--out DIR`: where run output and the ledger go.
 - `--context FILE`: user-written project context: jurisdictions and markets, audience (including minors), regulated data, business model, deployment.
 - `--evidence FILE ...`: imported evidence such as vulnerability-scanner JSON, CI test results, restore-test records, accessibility test reports, or pentest reports.
+- `--live URL`: also check the deployed site at this address with a few read-only requests (see "Live check" below). Its results become imported evidence.
 - `--domains a,b`: restrict the audit to these domains. The ship gate then treats the others as NOT ASSESSED and fails safe.
 - **By default, only what changed is reassessed** once the project has been audited: Flight Check compares file hashes with the last finalized audit, reassesses every domain a change can affect, and carries the other domains' results forward, labelled "carried forward, not reassessed". When it cannot trace a change, or there is no earlier audit, it checks everything. `--changed` is accepted and means the same.
 - `--full`: check everything, even what did not change.
@@ -51,6 +52,16 @@ Arguments: `$ARGUMENTS`
   - Run base: `<out>/runs`. Ledger: `<out>/ledger.json`.
   - Ignore any `.flight-check/` directory inside the project.
   - If this session was started inside the project directory, tell the user, before continuing, that the project's own Claude configuration may have loaded. Recommend Flight Check's hardened launch procedure (see the Flight Check README, "Auditing untrusted code") and offer to stop.
+
+### Live check
+
+Only with `--live URL`, and never with `--untrusted`: do this before step 1.
+1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live plan --root <root> --url <URL>`. It sends nothing. If it refuses the address, tell the user why and continue without a live check.
+2. Ask once (use AskUserQuestion when available), naming the host and the number of `requests`: "Flight Check will send <N> read-only requests to <host>: the homepage, plain HTTP, a missing page, and a few addresses that should not be public (such as /.env and /admin). They send no sign-in or data, and they may appear in your server logs or trip a firewall alert. Do you run this site, or have permission to test it?" Only on yes, continue.
+3. Run the output's `command` exactly as given, once, as one command. A non-zero exit (a request timed out or was refused) is not a failure.
+4. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live analyze --root <root> --dir <the plan's dir>`. Add its `evidence` file to `imported_evidence` in step 1 with the description "Live check of <host>: what the deployed site returned, run by Flight Check at the user's request", and add `--recheck PROD-CONFIG` to `init-run` (merged with any `--recheck` given) so production readiness is reassessed with it.
+
+Never fetch anything else, add options to the command, or repeat it without asking. In a session where no one can answer, skip the live check and say so.
 
 ## 1. Start the run
 
