@@ -20,6 +20,11 @@ class StoreWatchTests(unittest.TestCase):
         self.assertTrue(store_watch.signal("article", art).startswith("sha256:"))
         self.assertEqual(store_watch.signal("article", art), store_watch.signal("article", same))
         self.assertIsNone(store_watch.signal("apple-date", "<p>no date</p>"))
+        self.assertEqual(store_watch.signal("cws-date", "<p>Last updated 2025-05-22 UTC.</p>"), "2025-05-22")
+        self.assertEqual(store_watch.signal("mss-version", "<p>Document version: 7.20 Publish date</p>"), "version 7.20")
+        sec = store_watch.signal("section", "<p>Intro</p><p>Pre-Generated: rules</p>", "Pre-Generated:")
+        self.assertTrue(sec.startswith("sha256:"))
+        self.assertIsNone(store_watch.signal("section", "<p>nothing</p>", "Pre-Generated:"))
 
     def test_compare_and_report(self):
         pages = store_watch.PAGES

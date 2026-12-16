@@ -4,7 +4,7 @@ Flight Check is designed to make it harder to ship software without understandin
 
 ## Analysis scope
 
-- **Static and read-only.** Flight Check reads code, configuration, and documentation. It does not run the application or its tests, scan deployed infrastructure, or inspect cloud consoles, dashboards, or provider settings. Anything that depends on runtime or external state is reported as UNVERIFIED unless you import evidence.
+- **Static and read-only.** Flight Check reads code, configuration, and documentation. It does not run the application or its tests, scan deployed infrastructure, or inspect cloud consoles, dashboards, or provider settings. Anything that depends on runtime or external state is reported as UNVERIFIED unless you import evidence. The optional live check ([live-check.md](live-check.md)) adds what a few read-only requests to the deployed site return; it does not sign in, crawl, or test beyond those requests.
 - **Offline.** Flight Check does not query vulnerability databases. Known-vulnerability status of dependencies stays UNVERIFIED unless you import scanner output for the audited revision (`--evidence`).
 - **Git history and artifacts.** Secrets or licensed material in version-control history, build artifacts, or CI logs are not examined unless imported as evidence.
 - **Accessibility.** Static analysis can find missing names, labels, and structural problems. Contrast in context, focus order, and screen-reader behavior need runtime testing.

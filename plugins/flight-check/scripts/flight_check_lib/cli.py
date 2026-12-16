@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, ledger, legal, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
+from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, launch, ledger, legal, licenses, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
 from .jsonio import InputError, dump_json, load_json, write_bytes, write_text
 
 
@@ -394,6 +394,56 @@ def cmd_redecide(args):
     _print({"ok": True, "run_id": start["run_id"], "run_dir": run_dir, "report": os.path.join(run_dir, "report.md"),
             "decision": final["gate"]["decision"], "reasons": final["gate"]["reasons"],
             "updated_because": scope["decision_inputs_changed"], "cost": "none: no agent was launched"})
+    return 0
+
+
+def cmd_licenses(args):
+    root = os.path.abspath(args.root)
+    doc = licenses.scan(root)
+    path = licenses.write(os.path.join(root, ".flight-check"), doc)
+    _print({"ok": True, "evidence": path, "report": path[:-5] + ".md", "sources": doc["sources"],
+            "counts": doc["counts"], "dev_only": doc["dev_only"], "not_covered": doc["not_covered"],
+            "review": [{"name": p["name"], "version": p["version"], "license": p["license"] or "none declared",
+                        "category": p["category"], "why": licenses.WHY[p["category"]]} for p in doc["review"][:50]],
+            "scope": doc["scope"]})
+    return 0
+
+
+def cmd_launch_set(args):
+    try:
+        st, _ = _view_state(args)
+        rec = launch.answer(st.state_dir, args.id, args.status, args.note, args.by, _stamp(args))
+    except (launch.LaunchError, InputError, state.StateError) as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "id": args.id, "answer": rec})
+    return 0
+
+
+def cmd_live_plan(args):
+    state_dir = os.path.join(os.path.abspath(args.root), ".flight-check")
+    try:
+        doc = live.plan(state_dir, args.url, _now(args))
+    except live.LiveError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "dir": doc["dir"], "host": doc["host"], "requests": doc["requests"], "command": doc["command"],
+            "note": "Run the command exactly as given, once, after the user agrees. Then run live analyze --dir."})
+    return 0
+
+
+def cmd_live_analyze(args):
+    base = os.path.realpath(os.path.join(os.path.abspath(args.root), ".flight-check", "evidence", "live"))
+    check_dir = os.path.realpath(args.dir)
+    if os.path.dirname(check_dir) != base:
+        return _fail("--dir must be a live check directory under %s" % base)
+    try:
+        doc = live.analyze(check_dir)
+    except live.LiveError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "evidence": os.path.join(check_dir, "live-check.json"),
+            "report": os.path.join(check_dir, "live-check.md"), "counts": doc["counts"],
+            "needs_attention": [{"id": i["id"], "title": i["title"], "detail": i["detail"], "domain": i["domain"]}
+                                for i in doc["items"] if i["state"] == "FAILED"],
+            "not_checked": [i["title"] for i in doc["items"] if i["state"] == "NOT_CHECKED"], "scope": doc["scope"]})
     return 0
 
 
@@ -1282,7 +1332,7 @@ def cmd_status(args):
 def cmd_report(args):
     try:
         st, root = _view_state(args)
-        doc = status.build(args.view, st, root, _stamp(args), args.id)
+        doc = status.build(args.view, st, root, _stamp(args), args.id, getattr(args, "since", None))
     except (InputError, state.StateError, registers.RegisterError) as exc:
         return _fail(str(exc))
     return _emit_view(args, doc, st.state_dir)
@@ -1485,6 +1535,35 @@ def build_parser():
     s.add_argument("--detail", action="store_true", help="include explanation, impact, and quotes")
     s.set_defaults(func=cmd_findings)
 
+    s = sub.add_parser("licenses", help="list dependency licenses from lockfiles and installed packages (offline)")
+    s.add_argument("--root", required=True)
+    s.set_defaults(func=cmd_licenses)
+
+    lp2 = sub.add_parser("launch", help="record your answer to a pre-launch checklist item (see report --view launch)")
+    l2sub = lp2.add_subparsers(dest="launch_command")
+    l2sub.required = True
+    s = l2sub.add_parser("set", help="record an item as done, not needed, or to do")
+    s.add_argument("--root", required=True)
+    s.add_argument("--id", required=True)
+    s.add_argument("--status", required=True, choices=launch.STATUSES)
+    s.add_argument("--note", default="")
+    s.add_argument("--by", default="")
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_launch_set)
+
+    lvp = sub.add_parser("live", help="check the deployed site with a few read-only requests (run by Claude, analyzed offline)")
+    lvsub = lvp.add_subparsers(dest="live_command")
+    lvsub.required = True
+    s = lvsub.add_parser("plan", help="list the requests and the one curl command that makes them; sends nothing")
+    s.add_argument("--root", required=True)
+    s.add_argument("--url", required=True)
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_live_plan)
+    s = lvsub.add_parser("analyze", help="read the saved responses and write live-check.json and live-check.md")
+    s.add_argument("--root", required=True)
+    s.add_argument("--dir", required=True)
+    s.set_defaults(func=cmd_live_analyze)
+
     s = sub.add_parser("redecide", help="update the ship decision from your records when no file changed (no agents, no cost)")
     s.add_argument("--root", required=True)
     s.add_argument("--now")
@@ -1561,6 +1640,7 @@ def build_parser():
                    help="pdf: a PDF of --view summary or data-map (needs --out NAME.pdf)")
     s.add_argument("--out", help="file name (.md, .json, or .pdf to match --format) to write under <state dir>/reports/ instead of printing")
     s.add_argument("--a4", action="store_true", help="A4 paper for --format pdf (default: US Letter)")
+    s.add_argument("--since", help="release-notes: start date YYYY-MM-DD (default: the last ready decision)")
     s.add_argument("--now")
     s.set_defaults(func=cmd_report)
 

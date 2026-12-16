@@ -14,13 +14,13 @@ It examines security, privacy, legal/business risk, compliance readiness, access
 
 - **Speaks plain English.** It tells you what is wrong, why it matters, and what to do next. Claude fixes what it can after asking you once, and explains exactly what only you can do. You are never stuck: fix it now, have it remind you later, accept the risk for this release, or mark it as not a real problem.
 - **Works alongside you (watch mode, optional).** Turn it on with `/flight-check:watch on`. After each file Claude edits, free instant checks catch common mistakes such as a password written into the code. When changes pile up in sensitive code, it suggests a quick check of them and says what it costs. When you come back, it reminds you of open items.
-- **Audits up to 21 domains:**
+- **Audits up to 24 domains:**
   - application security, authentication, authorization, data protection, privacy (including retention and deletion)
   - payments/subscriptions, third-party services, dependencies/supply chain, IP/assets
   - infrastructure/deployment, reliability/recovery, operational readiness, production readiness, testing
   - AI/LLM risks, accessibility
   - legal/business risk, compliance readiness, documentation consistency
-  - app store readiness for Apple App Store and Google Play, only for the stores the project builds an app for ([docs/app-stores.md](docs/app-stores.md))
+  - store readiness for the Apple App Store, Google Play, Chrome Web Store, Microsoft Store, and Steam, only for the stores the project builds for ([docs/app-stores.md](docs/app-stores.md))
 - **Requires evidence.** Every finding cites files and line ranges with quotes, and Flight Check mechanically checks each quote against the file. Before reporting a problem, Flight Check searches for evidence that it is already mitigated. A separate verifier re-checks every finding and can confirm, downgrade, merge, or reject it.
 - **Reports what works, too.** Positive controls are listed with evidence, so the report is not a list of complaints.
 - **Fails safe.** A control Flight Check cannot establish is marked UNVERIFIED, never "passed".
@@ -35,12 +35,16 @@ It examines security, privacy, legal/business risk, compliance readiness, access
 - **Tells you how to get to READY.** When the decision is not READY, `/flight-check:status` lists each blocker with its next step: the vulnerability-scanner command for your project's ecosystems, the control to re-check with `/flight-check:audit --recheck`, or the finding to fix or the risk to accept.
 - **Findings in GitHub code scanning.** `sarif` exports the findings that count against release as SARIF, so they appear in the repository's Security tab and on pull requests. It reads only the committed records.
 - **Light on usage.** After the first audit, an audit re-checks only what changed. `--quick` gives a cheap spot check of the security-critical areas for everyday use. Each audit states its estimated cost first and asks before going over your spending limit ($5 by default). Agents use the models Flight Check's accuracy was measured with, never more expensive ones unless you choose `--models thorough`.
+- **Checks your live site (optional).** Say "check my live site" or use `/flight-check:audit --live https://your-site`. With your OK, Claude sends a short, fixed list of read-only requests to that site, and Flight Check checks the answers offline: HTTPS, security headers, sign-in cookie settings, exposed files like `.env` or `.git`, debug pages, error pages that leak details, privacy and terms pages, and accessibility basics. See [docs/live-check.md](docs/live-check.md).
+- **Pre-launch checklist.** Things outside the code that a launch needs: a support contact, email that reaches inboxes, error monitoring, uptime alerts, a rollback plan, someone on call, automatic renewals, live payments, analytics consent, and a store listing. Ask "what do I still need before launch?".
+- **Release notes and pull request comments.** `report --view release-notes` summarizes what changed since the last ready decision, and the pull request workflow posts one short comment with the decision and any new issues, updated on each push.
+- **Dependency licenses.** Each audit reads the licenses your dependencies declare (offline) and flags copyleft, source-available, and unknown ones as questions for review. It is not legal advice.
 - **Answers questions about the project.** `/flight-check:status` answers questions such as "what does my project still need?" from the records, and `report` gives each register and view in Markdown or JSON.
 
 ## What Flight Check is not
 
 - **Not legal advice, a compliance certification, an audit opinion, or a penetration test.** It never states that a project is compliant, certified, secure, or legal.
-- **Not exhaustive.** It reads code and configuration statically. It does not run your application or tests, scan live infrastructure, or query vulnerability databases. Those areas stay UNVERIFIED unless you import evidence.
+- **Not exhaustive.** It reads code and configuration statically. It does not run your application or tests, scan live infrastructure, or query vulnerability databases. Those areas stay UNVERIFIED unless you import evidence. The optional live check looks at a few responses from your deployed site; it is not a penetration test.
 - **Not infallible.** Language models can miss issues and can be wrong. Flight Check's checks reduce, but do not eliminate, false positives and false negatives. See [docs/limitations.md](docs/limitations.md).
 
 ## Quick start
@@ -113,7 +117,7 @@ Details: [docs/methodology.md](docs/methodology.md).
 
 ## Privacy and data handling
 
-- **No telemetry, no network.** Flight Check adds no telemetry, and its script makes no network connections.
+- **No telemetry, no network.** Flight Check adds no telemetry, and its script makes no network connections. Two optional steps go online only with your approval, through commands Claude runs and you approve: your project's own vulnerability scanner, and the live check of the site you name (a fixed list of read-only requests to that one site).
 - **Watch mode's hooks.** The plugin registers three hooks (session start, after Claude edits a file, and when Claude finishes a reply). Each runs Flight Check's own script, which reads only local files and exits at once, doing nothing, unless you turned watch mode on for that project. Watch mode never starts a paid audit; its settings and reminders stay in `.flight-check/` and are not committed.
 - **Model provider.** The content Flight Check's agents read is processed by your Claude Code session's model provider under your existing Claude Code configuration, like any other Claude Code task. That includes anything in the audited files: source code, configuration, fixtures, seed data, logs, and any personal, health, payment, or other regulated or confidential data they contain.
 - **Before auditing sensitive material,** check that your organization permits sending it to that provider. To keep files out of an audit, audit a subdirectory (`/flight-check:audit path/to/subdir`) or a copy of the project without them. Flight Check masks likely secrets in what it writes, but the agents still read the original files.

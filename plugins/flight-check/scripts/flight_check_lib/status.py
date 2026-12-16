@@ -6,11 +6,11 @@ here infers, guesses, or changes anything: a question the records cannot answer 
 
 import datetime
 
-from . import constants, datamap, freshness, legal, plain, profile, registers, summary, unblock, watch
+from . import constants, datamap, freshness, launch, legal, plain, profile, registers, relnotes, summary, unblock, watch
 from .render_md import md
 
 REPORT_VERSION = "1.0"
-VIEWS = ("status", "unblock", "profile", "requirements", "decisions", "risks", "legal", "findings", "evidence", "changes", "readiness", "summary", "data-map")
+VIEWS = ("status", "unblock", "profile", "requirements", "decisions", "risks", "legal", "findings", "evidence", "changes", "readiness", "summary", "data-map", "launch", "release-notes", "pr-comment")
 _SEV = {s: i for i, s in enumerate(constants.SEVERITIES)}
 _OPEN_RISK = ("OPEN", "REOPENED", "UNDER_REVIEW", "MITIGATION_PLANNED")
 
@@ -103,6 +103,10 @@ def build_status(st, root, now_iso):
     }
     out["unblock"] = unblock.items(st, root, _date(now_iso))
     out["reminders"] = watch.load_reminders(root) if root else []
+    try:
+        out["launch"] = launch.build(st.state_dir)["counts"]
+    except launch.LaunchError:
+        out["launch"] = None
     out["next_steps"] = _next_steps(out)
     return out
 
@@ -131,7 +135,7 @@ def _next_steps(s):
     return steps
 
 
-def build(view, st, root, now_iso, record_id=None):
+def build(view, st, root, now_iso, record_id=None, since=None):
     if view == "status":
         data = build_status(st, root, now_iso)
     elif view == "unblock":
@@ -190,6 +194,12 @@ def build(view, st, root, now_iso, record_id=None):
     elif view == "data-map":
         ch = _changes(st, root)
         data = datamap.build(st.state_dir, ch["changed_files"] if ch["available"] else 0)
+    elif view == "launch":
+        data = launch.build(st.state_dir)
+    elif view == "release-notes":
+        data = relnotes.build(st, since)
+    elif view == "pr-comment":
+        data = relnotes.build_pr_comment(st)
     elif view == "readiness":
         ch = _changes(st, root)
         data = dict(_readiness(st, ch), history=(st.project.get("readiness") or [])[-20:])
@@ -226,6 +236,10 @@ def render_status(doc):
     out.append("- **Domains:** %d applicable, %d not applicable, %d uncertain%s" % (
         len(apps.get("applicable", [])), len(apps.get("not_applicable", [])), len(apps.get("uncertain", [])),
         (" (uncertain: %s)" % ", ".join(apps["uncertain"])) if apps.get("uncertain") else ""))
+    lc = s.get("launch")
+    if lc and any(lc[k] for k in launch.STATUSES):
+        out.append("- **Launch checklist:** %d of %d done or not needed, %d to do, %d not answered" % (
+            lc["done"] + lc["not_needed"], sum(lc.values()), lc["todo"], lc["unanswered"]))
     out += ["", "## What changed"]
     c = s["changes"]
     if c["available"]:
@@ -317,6 +331,12 @@ def render_markdown(doc):
         return summary.render_markdown(doc)
     if doc["view"] == "data-map":
         return datamap.render_markdown(doc)
+    if doc["view"] == "launch":
+        return launch.render_markdown(doc)
+    if doc["view"] == "release-notes":
+        return relnotes.render_release_notes(doc)
+    if doc["view"] == "pr-comment":
+        return relnotes.render_pr_comment(doc)
     d, title = doc["data"], doc["view"].replace("-", " ").capitalize()
     out = ["# Flight Check %s report: %s" % (title.lower(), md(doc["project"]["name"])), "",
            "_Revision %d, generated %s. %s_" % (doc["project"]["revision"], doc["generated_at"], doc["scope_note"]), ""]

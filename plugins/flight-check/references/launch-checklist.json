@@ -1,0 +1,15 @@
+{
+  "description": "Pre-launch checklist: things outside the code that a launch usually needs. Answers come only from the owner; Flight Check never marks an item done itself. Items do not change the ship decision.",
+  "items": [
+    {"id": "support-contact", "title": "Users can reach you", "question": "Can users reach you (a support email or contact form), and will someone read and answer it during launch?"},
+    {"id": "email-deliverability", "title": "Your email reaches inboxes", "question": "If the product sends email (sign-up, password reset, receipts), is it sent from your own domain with SPF, DKIM, and DMARC set up, so it does not land in spam?"},
+    {"id": "error-monitoring", "title": "You hear about errors", "question": "Will you find out when users hit errors in production (error tracking or alerts), without waiting for complaints?"},
+    {"id": "uptime", "title": "You know when it is down", "question": "Will you know if the site or service goes down (an uptime check), and do you know where you will tell users (a status page or social account)?"},
+    {"id": "rollback", "title": "You can undo a bad release", "question": "If this release goes wrong, do you know how to roll it back or turn the change off, and has that been tried?"},
+    {"id": "launch-owner", "title": "Someone is on call", "question": "Who is watching on launch day and the days after, and do they have access to the hosting, database, and payment dashboards?"},
+    {"id": "domain-renewal", "title": "Domain and certificate renew themselves", "question": "Are your domain registration and HTTPS certificate set to renew automatically, with a contact that will see renewal warnings?"},
+    {"id": "payments-live", "title": "Payments are live", "question": "If you take payments, have you switched to live keys and made one real purchase and refund end to end?"},
+    {"id": "analytics-consent", "title": "Analytics and cookies are set up as intended", "question": "If you use analytics, advertising, or tracking cookies, are they set up the way your privacy policy describes, with consent where your markets require it (counsel can confirm where that applies)?"},
+    {"id": "store-listing", "title": "Store listing and review details are ready", "question": "If you publish in an app store or marketplace, are the listing, screenshots, privacy details, age rating, and any review notes or demo account ready?"}
+  ]
+}

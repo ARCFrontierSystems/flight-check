@@ -6,7 +6,7 @@
   "$defs": {
     "domainId": {
       "type": "string",
-      "enum": ["application-security", "authentication", "authorization", "data-protection", "privacy", "payments", "third-party", "supply-chain", "ip-assets", "infrastructure", "reliability", "operational-readiness", "production-readiness", "testing", "ai-llm", "accessibility", "legal-business", "compliance-readiness", "documentation", "app-store-apple", "google-play"]
+      "enum": ["application-security", "authentication", "authorization", "data-protection", "privacy", "payments", "third-party", "supply-chain", "ip-assets", "infrastructure", "reliability", "operational-readiness", "production-readiness", "testing", "ai-llm", "accessibility", "legal-business", "compliance-readiness", "documentation", "app-store-apple", "google-play", "chrome-web-store", "microsoft-store", "steam"]
     },
     "severity": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL"]},
     "confidence": {"type": "string", "enum": ["CONFIRMED", "LIKELY", "POTENTIAL", "UNVERIFIED"]},
@@ -713,7 +713,7 @@
             "facts": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/profileFact"}}
           }
         },
-        "applicability": {"type": "array", "maxItems": 21, "items": {"$ref": "#/$defs/applicabilityEntry"}},
+        "applicability": {"type": "array", "maxItems": 24, "items": {"$ref": "#/$defs/applicabilityEntry"}},
         "controls": {
           "type": "object",
           "additionalProperties": {
