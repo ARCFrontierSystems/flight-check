@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Compare the hosted backend's real settings with what the repository says, read-only, after the user agrees. Supabase today - tables without row-level security, policies that let anyone in, policies changed by hand, public storage buckets, and auth settings that differ from the config file. Use when the user asks to check their Supabase project, database security settings, or whether the live backend matches the code.
+description: Compare the hosted backend's real settings with what the repository says, read-only, after the user agrees. Supabase today - tables without row-level security, policies that let anyone in, policies changed by hand, public storage buckets, and auth settings that differ from the config file. Use when the user asks to check their Supabase project, database security settings, or whether the live backend matches the code, for example "check my Supabase", "is row-level security on?", "are my storage buckets public?", "did someone change the database settings?", or "does my live database match my migrations?".
 argument-hint: "[supabase]"
 allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py backend *)
 disallowed-tools: WebFetch, WebSearch, NotebookEdit, Skill, Agent

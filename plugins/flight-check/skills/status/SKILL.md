@@ -41,7 +41,8 @@ Question: `$ARGUMENTS`
 | "What do I still need before launch?", "launch checklist" | `report --view launch --root <root>`; for unanswered items, ask the questions; recording answers is `/flight-check:track` (launch checklist). Say these items never change the release decision |
 | "Release notes", "what changed since the last release?" | `report --view release-notes --root <root>` (add `--since YYYY-MM-DD` for another start; `--out release-notes.md` for a file) |
 | "What licenses do our dependencies use?", "any license problems?" | `licenses --root <root>`; relay the counts and the `review` items with their `why`, as questions to check, never as violations; say it is not legal advice and that ecosystems in `not_covered` were not read. Offer `/flight-check:legal-packet` if the user wants counsel's view |
-| "Check my live site", "is my production site set up right?" | not this skill: `/flight-check:live <address>` |
+| "Check my live site", "is my production site set up right?" | not this skill: the live check (`/flight-check:live <address>`) |
+| "Check my Supabase", "is row-level security on?", "does my live database match my migrations?" | not this skill: the backend check (`/flight-check:backend`) |
 | "Save a report", "export the risk register" | the matching `report --view … --root <root> --out <name>.md` (or `--format json --out <name>.json`); files go to `.flight-check/reports/` |
 
 Combine a few commands when one question needs them. Run each command once; do not repeat it to "double-check".

@@ -4,7 +4,7 @@ Flight Check reads your code. The live check adds a look at what your deployed s
 
 ## How to run it
 
-- Say "check my live site" (Claude asks for the address), or `/flight-check:live https://your-site.example`.
+- Just ask: "check my live site", "is my website set up right?", or "check example.com" (Claude asks for the address if you don't give one). Or type `/flight-check:live https://your-site.example`.
 - During an audit: `/flight-check:audit --live https://your-site.example`. The results become evidence for the release decision, and production readiness is reassessed with them.
 
 ## What happens

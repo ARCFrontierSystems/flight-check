@@ -6,7 +6,7 @@ Supabase is supported today. The design allows other providers (for example AWS 
 
 ## How to run it
 
-- Say "check my Supabase project", or `/flight-check:backend`.
+- Just ask: "check my Supabase", "is row-level security on?", "are my storage buckets public?", or "does my live database match my migrations?". Or type `/flight-check:backend`.
 - During an audit: `/flight-check:audit --backend`. The results become evidence for the release decision, and data access and authorization are reassessed with them.
 
 You need the Supabase CLI logged in (`supabase login`) and this folder linked to the project (`supabase link`). If a Supabase MCP server is connected instead, Claude can run the same read-only query through it; the auth settings comparison then shows as not checked.
