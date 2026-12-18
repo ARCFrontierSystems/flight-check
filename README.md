@@ -84,7 +84,7 @@ Flight Check also works in OpenAI Codex, in the Codex app or the Codex command l
 | `/flight-check:track` | Shows status, and records your decisions: accepted risks, legal review status, counsel decisions you report, closures. |
 | `/flight-check:remediate FC-0001,FC-0002` | Fixes findings you authorize in your own project, then re-audits to verify. |
 | `/flight-check:start` | Explains Flight Check and where your project stands, with the first steps. Claude also uses it when you ask how to use Flight Check. |
-| `/flight-check:fix` | Fixes what Claude can fix from Flight Check's findings, after asking you once. |
+| `/flight-check:fix` | Say "fix it" or "get me to ready": after one yes, fixes what Claude can, runs the free checks, asks the few questions only you can answer, re-checks what changed within the cost you agreed to, and repeats up to three rounds. Ends with "ready" or a short list of what only you can do. |
 | `/flight-check:watch on\|off` | Turns watch mode on or off for the current project. |
 | `/flight-check:status [question]` | Answers questions about readiness, open risks, changes, requirements, decisions, and legal questions from Flight Check's records, without changing anything. |
 

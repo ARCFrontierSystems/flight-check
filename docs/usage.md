@@ -1,6 +1,6 @@
 # Usage
 
-All Flight Check commands are run explicitly. Claude never starts an audit on its own, and content inside a project cannot trigger one.
+All Flight Check commands are run explicitly. Claude starts an audit only when you type the command, or when you said yes to a re-check at a stated cost in the "fix it" flow; content inside a project can never trigger one.
 
 ## `/flight-check:audit`
 
@@ -103,10 +103,12 @@ Explains in plain English what Flight Check does, what it costs, where this proj
 ## `/flight-check:fix`
 
 ```
-/flight-check:fix [all | FC-0003 | SUPPLY-KNOWN-VULNS ...]
+/flight-check:fix [all | FC-0003 | SUPPLY-KNOWN-VULNS ...]    (or just say "fix it" or "get me to ready")
 ```
 
-Fixes what Claude can fix from Flight Check's findings. It lists, in plain English, what it will change, asks you once (fix all, pick, or not now), and changes only what you agreed to. For each fix it adds or updates a test where the project has tests, offers to run them, and records the fix. Then it breaks the fix on purpose, one part at a time, to check that a test fails each time. A break that survives with every test green means the tests miss the real path, for example by calling a function directly but never the line that wires it in. In that case it adds a test that covers it. The next `/flight-check:audit --changed` confirms it; `fix` never starts a paid audit. For dependency checks it runs a vulnerability scanner (asking before installing one) and tells you how to import the results. Things only you can do, such as replacing a leaked key at its provider or accepting a risk, it explains step by step. Claude also offers this on its own after an audit or a status answer: say "fix it".
+Takes the project from "not ready" to ready in one go. It lists, in plain English, everything it will do: what it will fix, the free checks it will run (such as the vulnerability scanner), the few questions only you can answer (such as whether a backup restore was tested), and a re-check of just what changed, with its cost. It asks you once (do all of it, pick, or not now) and does only what you agreed to. It then fixes, runs the free checks, records your answers (you approve each at the prompt), and re-checks what changed by itself, within the cost you agreed to and your spending limit; when no file changed, it updates the decision for free instead. If the re-check finds something new it can fix, it does another round, up to three. It ends with either "ready to release" or a short list of what only you can do. It never changes a live database or hosting setting without asking separately, never accepts a risk for you, and never spends past what you agreed to.
+
+For each fix it adds or updates a test where the project has tests, offers to run them, and records the fix. Then it breaks the fix on purpose, one part at a time, to check that a test fails each time. A break that survives with every test green means the tests miss the real path, for example by calling a function directly but never the line that wires it in. In that case it adds a test that covers it. The re-check confirms it. For dependency checks it runs a vulnerability scanner (asking before installing one) and includes the results in the re-check. Things only you can do, such as replacing a leaked key at its provider or accepting a risk, it explains step by step. Claude also offers this on its own after an audit or a status answer: say "fix it".
 
 ## `/flight-check:watch`
 
@@ -167,6 +169,7 @@ Three registers in `registers.json`. Records you add start as accepted (requirem
 | `decision update --id DEC-0001 --status SUPERSEDED --superseded-by DEC-0002`, `decision list`, `decision assertions` | Change decisions; list the assertions of accepted decisions |
 | `risk add --title T --description D --domain payments --severity HIGH` or `risk add --from-finding FC-0007` | Record a risk |
 | `ledger confirm --ledger L --ref REL-BACKUP-RESTORE --by WHO --answer TEXT [--review-date YYYY-MM-DD]`, `ledger unconfirm --ledger L --ref ID --note TEXT` | Record or withdraw your answer to a check only you can confirm |
+| `estimate --root <project> --ids FC-0003,PROD-CONFIG` | What re-checking the areas of these findings or controls would cost; starts nothing |
 | `redecide --root <project>` | Update the ship decision from your records when no file changed; launches no agent and costs nothing |
 | `report --view launch --root <project>`, `launch set --root <project> --id ITEM --status done\|not_needed\|todo [--note TEXT] [--by WHO]` | Pre-launch checklist of things outside the code (support contact, email deliverability, error monitoring, uptime, rollback, on-call, renewals, live payments, analytics consent, store listing); your answers never change the release decision |
 | `report --view release-notes --root <project> [--since YYYY-MM-DD]` | What changed in Flight Check's records since the last ready decision (or the date): fixed issues, new open issues, accepted risks, owner confirmations, and the current decision |

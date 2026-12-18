@@ -49,6 +49,22 @@ class LaunchAndNotesTests(unittest.TestCase):
         code, text = run_text("status", "--root", self.root)
         self.assertIn("**Launch checklist:** 2 of 10 done or not needed", text)
 
+    def test_estimate_and_agreed_cost(self):
+        out = self.ok("estimate", "--root", self.root, "--ids", "PRIV-DELETION,APPSEC-INJECTION")
+        self.assertEqual(out["domains"], ["application-security", "privacy"])
+        self.assertEqual(out["agents"], ["appsec", "data"])
+        self.assertGreater(out["estimate"]["usd_high"], 0)
+        self.assertIn("Nothing was started", out["note"])
+        code, bad = run_cli("estimate", "--root", self.root, "--ids", "NOPE-1")
+        self.assertNotEqual(code, 0)
+        base = os.path.join(self.root, ".flight-check", "runs")
+        start = self.ok("init-run", "--base", base, "--root", self.root, "--agreed-usd", "0.01",
+                        "--now", "2026-12-03T10:00:00Z")
+        self.assertEqual((start["over_agreed"], start["agreed_usd"]), (True, 0.01))
+        start = self.ok("init-run", "--base", base, "--root", self.root, "--agreed-usd", "1000",
+                        "--now", "2026-12-03T11:00:00Z")
+        self.assertFalse(start["over_agreed"])
+
     def test_release_notes_and_pr_comment(self):
         d = self.ok("report", "--view", "release-notes", "--root", self.root, "--format", "json")["data"]
         self.assertEqual(d["since"], "since Flight Check's first audit")
