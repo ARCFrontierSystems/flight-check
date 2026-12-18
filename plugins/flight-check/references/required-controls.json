@@ -76,7 +76,7 @@
      "title": "Datastores and storage are not publicly accessible and client-direct access is restricted by policy",
      "applies_when": "The project persists data or files.",
      "verified_when": "Storage is private by default, and any client-direct database or storage access is restricted by row-level or bucket policies found in the repository.",
-     "static_limits": "Cloud console settings are not visible unless captured as infrastructure-as-code or imported evidence.",
+     "static_limits": "Cloud console settings are not visible unless captured as infrastructure-as-code or imported evidence (for Supabase, the backend check provides it).",
      "owner_question": "In your database and storage provider's settings, is storage private by default, and is any direct client access limited by row-level or bucket policies?"},
     {"id": "DATA-SENSITIVE-HANDLING", "domain": "data-protection", "release_critical": false,
      "title": "Sensitive data is minimized, protected appropriately, and not exposed in responses, logs, or error trackers",

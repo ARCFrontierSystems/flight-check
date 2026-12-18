@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, launch, ledger, legal, licenses, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
+from . import VERSION, backend, catalog, constants, datamap, estimate, finalize, freshness, gate, launch, ledger, legal, licenses, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
 from .jsonio import InputError, dump_json, load_json, write_bytes, write_text
 
 
@@ -416,6 +416,37 @@ def cmd_launch_set(args):
     except (launch.LaunchError, InputError, state.StateError) as exc:
         return _fail(str(exc))
     _print({"ok": True, "id": args.id, "answer": rec})
+    return 0
+
+
+def cmd_backend_plan(args):
+    root = os.path.abspath(args.root)
+    try:
+        doc = backend.plan(root, os.path.join(root, ".flight-check"), args.provider, _now(args))
+    except backend.BackendError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "dir": doc["dir"], "provider": doc["provider"], "reads": doc["reads"], "command": doc["command"],
+            "note": "Run the command exactly as given, once, after the user confirms the project is theirs. Then run "
+                    "backend analyze --dir."})
+    return 0
+
+
+def cmd_backend_analyze(args):
+    root = os.path.abspath(args.root)
+    base = os.path.realpath(os.path.join(root, ".flight-check", "evidence", "backend"))
+    check_dir = os.path.realpath(args.dir)
+    if os.path.dirname(check_dir) != base:
+        return _fail("--dir must be a backend check directory under %s" % base)
+    try:
+        doc = backend.analyze(root, check_dir)
+    except backend.BackendError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "evidence": os.path.join(check_dir, "backend-check.json"),
+            "report": os.path.join(check_dir, "backend-check.md"), "counts": doc["counts"],
+            "needs_attention": [{"id": i["id"], "title": i["title"], "detail": i["detail"]}
+                                for i in doc["items"] if i["state"] == "FAILED"],
+            "worth_a_look": [i["title"] for i in doc["items"] if i["state"] == "REVIEW"],
+            "not_checked": [i["title"] for i in doc["items"] if i["state"] == "NOT_CHECKED"], "scope": doc["scope"]})
     return 0
 
 
@@ -1550,6 +1581,19 @@ def build_parser():
     s.add_argument("--by", default="")
     s.add_argument("--now")
     s.set_defaults(func=cmd_launch_set)
+
+    bkp = sub.add_parser("backend", help="compare the hosted backend's settings with the repository (read-only; run by Claude)")
+    bksub = bkp.add_subparsers(dest="backend_command")
+    bksub.required = True
+    s = bksub.add_parser("plan", help="write the read-only queries and the one command that runs them; sends nothing")
+    s.add_argument("--root", required=True)
+    s.add_argument("--provider", default="supabase", help="backend provider: %s" % ", ".join(sorted(backend.PROVIDERS)))
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_backend_plan)
+    s = bksub.add_parser("analyze", help="compare the saved answers with the repository and write backend-check.json")
+    s.add_argument("--root", required=True)
+    s.add_argument("--dir", required=True)
+    s.set_defaults(func=cmd_backend_analyze)
 
     lvp = sub.add_parser("live", help="check the deployed site with a few read-only requests (run by Claude, analyzed offline)")
     lvsub = lvp.add_subparsers(dest="live_command")

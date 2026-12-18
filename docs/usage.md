@@ -5,10 +5,11 @@ All Flight Check commands are run explicitly. Claude never starts an audit on it
 ## `/flight-check:audit`
 
 ```
-/flight-check:audit [path] [--quick | --full] [--live URL] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models TIER] [--untrusted --out DIR]
+/flight-check:audit [path] [--quick | --full] [--live URL] [--backend] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models TIER] [--untrusted --out DIR]
 ```
 
 - `path`: the project to audit. Defaults to the current directory.
+- `--backend`: also compare the hosted Supabase project's settings with the repository, read-only, after you confirm the project is yours. See [backend-check.md](backend-check.md).
 - `--live URL`: also check the deployed site at this address with a few read-only requests, after you confirm you run it or may test it. Its results become evidence for this audit. See [live-check.md](live-check.md).
 - `--context FILE`: project context the code cannot reveal. Without it, those questions are reported as unknown or as questions for review, never assumed. Example:
 
@@ -171,6 +172,7 @@ Three registers in `registers.json`. Records you add start as accepted (requirem
 | `report --view release-notes --root <project> [--since YYYY-MM-DD]` | What changed in Flight Check's records since the last ready decision (or the date): fixed issues, new open issues, accepted risks, owner confirmations, and the current decision |
 | `report --view pr-comment --root <project>` | A short pull request comment: the decision and the issues first seen in the latest check (used by the pull request workflow) |
 | `licenses --root <project>` | Dependency license inventory from `package-lock.json`, `node_modules`, `composer.lock`, a project virtual environment, Swift packages downloaded in `.build/checkouts`, and Dart packages in the local pub cache, read offline (Rust, Go, Ruby, and Java are listed as not covered); writes `.flight-check/evidence/licenses.json` and `.md`. Lists copyleft, network copyleft, source-available, and unknown licenses as questions for review, never as conclusions |
+| `backend plan --root <project> [--provider supabase]`, `backend analyze --root <project> --dir DIR` | Backend check: write the read-only query and the one command that runs it (sends nothing), then compare the saved answers with the migrations and config offline. See [backend-check.md](backend-check.md) |
 | `live plan --root <project> --url URL`, `live analyze --root <project> --dir DIR` | Live check of the deployed site: list the read-only requests (sends nothing), then analyze the saved responses offline. See [live-check.md](live-check.md) |
 | `risk accept --id RISK-0001 --reason R --owner O --date YYYY-MM-DD --scope S --compensating-controls C` | Accept a risk; severity does not change |
 | `risk update --id RISK-0001 --status MITIGATION_PLANNED`, `risk list`, `risk show --id` | Change or inspect risks |

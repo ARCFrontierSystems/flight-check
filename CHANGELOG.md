@@ -4,6 +4,8 @@ All notable changes are recorded here. Versions follow [Semantic Versioning](htt
 
 ## [Unreleased]
 
+- **Backend check (Supabase).** Settings changed by hand in the Supabase dashboard no longer hide from Flight Check. `/flight-check:backend` (or `/flight-check:audit --backend`) reads, with your OK and through your own Supabase CLI login, which tables have row-level security, the access policies, which storage buckets are public, and auth settings that differ from your config file. It compares them with your migrations and flags tables with row-level security off, policies that let anyone in, policies added or removed by hand, buckets that are public but private in the repo, and changed auth settings. Every finding shows the repo line and the live answer. It is read-only (one `SELECT` over Postgres's catalog, never your table rows), saves no keys or connection strings, and anything it cannot read stays unverified. See `docs/backend-check.md`.
+
 ## [1.4.0] — 2026-12-16
 
 Flight Check now checks your live site, covers five stores, and helps with the rest of a launch.

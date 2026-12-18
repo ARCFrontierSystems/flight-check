@@ -1,10 +1,10 @@
 ---
 name: audit
 description: Evidence-first ship-readiness audit: security, privacy, legal/business, compliance readiness, accessibility, reliability, production readiness. Deterministic ship gate and report.
-argument-hint: "[path] [--quick | --full] [--untrusted] [--out DIR] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models economy|balanced|thorough] [--live https://your-site]"
+argument-hint: "[path] [--quick | --full] [--untrusted] [--out DIR] [--context FILE] [--evidence FILE ...] [--domains a,b] [--passes 2] [--recheck ID,...] [--models economy|balanced|thorough] [--live https://your-site] [--backend]"
 disable-model-invocation: true
 model: sonnet
-allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py licenses *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py validate *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py save-reply *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py finalize *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py render *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Edit(./.flight-check/runs/**)
+allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py backend *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py licenses *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py validate *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py save-reply *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py finalize *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py render *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py report *), Edit(./.flight-check/runs/**)
 disallowed-tools: WebFetch, WebSearch, Edit, NotebookEdit, Skill
 ---
 
@@ -23,7 +23,7 @@ The question: **"Based on the evidence available in this project, what could pre
 7. **Do not invent findings, evidence, or summaries.** You may transcribe, validate, and organize what the agents and the script return. You must not add findings of your own.
 8. **Never record decisions.** Do not run any `ledger` command during an audit. Accepting risks, recording counsel decisions, and closing findings belong to the user, through `/flight-check:track`. An acceptance recorded after this run started does not count for this run's ship decision anyway.
 
-Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the examples below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it; only that exact form is pre-approved. Do not run any other shell command, except the vulnerability scanner the user agrees to in step 1 and the live check command the user agrees to ("Live check"). The script is pre-approved only while this skill's first turn lasts. After the agents return, the user may be asked to approve it, and in non-interactive sessions it is denied unless allowed in settings. If a call is denied, do not try another way. Tell the user to allow the five subcommands an audit uses, `Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *)`, `... validate *`, `... save-reply *`, `... finalize *`, and `... render *` (for example by choosing "always allow" at the prompt, or by adding them to `permissions.allow` in their settings). Tell them that the partial results stay in the run directory and that re-running `/flight-check:audit` afterwards starts a complete new run. Then follow "If the script cannot run".
+Run Flight Check's script only as a single plain command that starts exactly with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py`, as in the examples below. Never use shell variables, `cd`, `&&`, pipes, or redirection around it; only that exact form is pre-approved. Do not run any other shell command, except the vulnerability scanner the user agrees to in step 1 the live check command the user agrees to ("Live check"), and the backend check command the user agrees to ("Backend check"). The script is pre-approved only while this skill's first turn lasts. After the agents return, the user may be asked to approve it, and in non-interactive sessions it is denied unless allowed in settings. If a call is denied, do not try another way. Tell the user to allow the five subcommands an audit uses, `Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py init-run *)`, `... validate *`, `... save-reply *`, `... finalize *`, and `... render *` (for example by choosing "always allow" at the prompt, or by adding them to `permissions.allow` in their settings). Tell them that the partial results stay in the run directory and that re-running `/flight-check:audit` afterwards starts a complete new run. Then follow "If the script cannot run".
 
 ## 0. Parse the request
 
@@ -35,6 +35,7 @@ Arguments: `$ARGUMENTS`
 - `--context FILE`: user-written project context: jurisdictions and markets, audience (including minors), regulated data, business model, deployment.
 - `--evidence FILE ...`: imported evidence such as vulnerability-scanner JSON, CI test results, restore-test records, accessibility test reports, or pentest reports.
 - `--live URL`: also check the deployed site at this address with a few read-only requests (see "Live check" below). Its results become imported evidence.
+- `--backend`: also compare the hosted backend's settings (Supabase) with the repository, read-only (see "Backend check" below). Its results become imported evidence.
 - `--domains a,b`: restrict the audit to these domains. The ship gate then treats the others as NOT ASSESSED and fails safe.
 - **By default, only what changed is reassessed** once the project has been audited: Flight Check compares file hashes with the last finalized audit, reassesses every domain a change can affect, and carries the other domains' results forward, labelled "carried forward, not reassessed". When it cannot trace a change, or there is no earlier audit, it checks everything. `--changed` is accepted and means the same.
 - `--full`: check everything, even what did not change.
@@ -62,6 +63,16 @@ Only with `--live URL`, and never with `--untrusted`: do this before step 1.
 4. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live analyze --root <root> --dir <the plan's dir>`. Add its `evidence` file to `imported_evidence` in step 1 with the description "Live check of <host>: what the deployed site returned, run by Flight Check at the user's request", and add `--recheck PROD-CONFIG` to `init-run` (merged with any `--recheck` given) so production readiness is reassessed with it.
 
 Never fetch anything else, add options to the command, or repeat it without asking. In a session where no one can answer, skip the live check and say so.
+
+### Backend check
+
+Only with `--backend`, and never with `--untrusted`: do this before step 1, after any live check.
+1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py backend plan --root <root>`. It sends nothing. If it refuses, tell the user why and continue without it.
+2. Ask once (use AskUserQuestion when available): "Flight Check will read, without changing anything, the settings of the Supabase project this folder is linked to: row-level security, access policies, public storage buckets, and auth settings that differ from your config file. It never reads table rows, and no key or password is shown or saved. Is that hosted project yours, or do you have permission to check it?" Only on yes, continue.
+3. Run the output's `command` exactly as given, once, as one command (or, when the Supabase CLI is unavailable and a Supabase MCP `execute_sql` tool is connected, run the plan's `query.sql` with it once and save the result exactly as received to `<dir>/db.json`). Never ask for keys or connection strings.
+4. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py backend analyze --root <root> --dir <the plan's dir>`. Add its `evidence` file to `imported_evidence` in step 1 with the description "Backend check: hosted Supabase settings compared with the repository, run by Flight Check at the user's request", and add `--recheck DATA-STORE-ACCESS,AUTHZ-OBJECT-LEVEL` to `init-run` (merged with any other `--recheck`).
+
+In a session where no one can answer, skip the backend check and say so.
 
 ## 1. Start the run
 
