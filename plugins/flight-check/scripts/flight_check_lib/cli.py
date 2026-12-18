@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from . import VERSION, catalog, constants, datamap, estimate, finalize, freshness, gate, launch, ledger, legal, licenses, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
+from . import VERSION, backend, catalog, constants, datamap, estimate, finalize, freshness, gate, launch, ledger, legal, licenses, live, lockfile, minischema, packet, profile, registers, release, render_md, sarif, settings, state, status, summary, unblock, validate, watch
 from .jsonio import InputError, dump_json, load_json, write_bytes, write_text
 
 
@@ -219,6 +219,11 @@ def _budget(root, args, n_files, scope, quick):
     limit = prefs["max_audit_usd"]
     out = {"estimate": est, "tier": tier, "models": settings.AGENT_MODELS[tier], "spending_limit_usd": limit,
            "over_budget": bool(limit and est["usd_high"] > limit)}
+    agreed = getattr(args, "agreed_usd", None)
+    if agreed is not None:
+        # Started from the fix flow: the user agreed to a stated cost; going past it needs a new answer.
+        out["agreed_usd"] = agreed
+        out["over_agreed"] = est["usd_high"] > agreed
     if out["over_budget"]:
         options = []
         if passes > 1:
@@ -344,6 +349,36 @@ def cmd_init_run(args):
     return 0
 
 
+def cmd_estimate(args):
+    """What re-checking the areas of these findings and controls would cost, without starting anything."""
+    root = os.path.abspath(args.root)
+    refs = [r.strip() for r in (args.ids or "").split(",") if r.strip()]
+    controls = {c["id"]: c["domain"] for c in catalog.controls()}
+    try:
+        st = state.load(os.path.join(root, ".flight-check"), strict=False)
+        entries = {e["id"]: e["domain"] for e in ((st.ledger or {}).get("entries") or {}).values()}
+    except (state.StateError, InputError):
+        entries = {}
+    unknown = [r for r in refs if r not in controls and r not in entries]
+    if unknown:
+        return _fail("unknown finding or control ID(s): %s" % ", ".join(unknown))
+    domains = sorted({controls.get(r) or entries.get(r) for r in refs})
+    agents = sorted({d["agent"] for d in catalog.domains() if d["id"] in domains})
+    prefs = settings.load(root)
+    tier = args.models or prefs["models"]
+    n_files = len(freshness.scan(root)[0])
+    est = estimate.estimate(n_files, len(agents) or None, 1, tier)
+    recheck = sorted(r for r in refs if r in controls) + sorted({c["id"] for c in catalog.controls()
+                                                                  if c["domain"] in domains and c["release_critical"]}
+                                                                 - set(refs))
+    _print({"ok": True, "domains": domains, "agents": agents, "estimate": est,
+            "spending_limit_usd": prefs["max_audit_usd"],
+            "over_budget": bool(prefs["max_audit_usd"] and est["usd_high"] > prefs["max_audit_usd"]),
+            "recheck": recheck[:20],
+            "note": "A re-check of only these areas (an audit of changes). Nothing was started or spent."})
+    return 0
+
+
 def cmd_redecide(args):
     """Update the ship decision from the records alone (answers, acceptances, decisions recorded since the last audit),
     when no file changed: a run that carries every domain forward and launches no agent, so it costs nothing."""
@@ -416,6 +451,37 @@ def cmd_launch_set(args):
     except (launch.LaunchError, InputError, state.StateError) as exc:
         return _fail(str(exc))
     _print({"ok": True, "id": args.id, "answer": rec})
+    return 0
+
+
+def cmd_backend_plan(args):
+    root = os.path.abspath(args.root)
+    try:
+        doc = backend.plan(root, os.path.join(root, ".flight-check"), args.provider, _now(args))
+    except backend.BackendError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "dir": doc["dir"], "provider": doc["provider"], "reads": doc["reads"], "command": doc["command"],
+            "note": "Run the command exactly as given, once, after the user confirms the project is theirs. Then run "
+                    "backend analyze --dir."})
+    return 0
+
+
+def cmd_backend_analyze(args):
+    root = os.path.abspath(args.root)
+    base = os.path.realpath(os.path.join(root, ".flight-check", "evidence", "backend"))
+    check_dir = os.path.realpath(args.dir)
+    if os.path.dirname(check_dir) != base:
+        return _fail("--dir must be a backend check directory under %s" % base)
+    try:
+        doc = backend.analyze(root, check_dir)
+    except backend.BackendError as exc:
+        return _fail(str(exc))
+    _print({"ok": True, "evidence": os.path.join(check_dir, "backend-check.json"),
+            "report": os.path.join(check_dir, "backend-check.md"), "counts": doc["counts"],
+            "needs_attention": [{"id": i["id"], "title": i["title"], "detail": i["detail"]}
+                                for i in doc["items"] if i["state"] == "FAILED"],
+            "worth_a_look": [i["title"] for i in doc["items"] if i["state"] == "REVIEW"],
+            "not_checked": [i["title"] for i in doc["items"] if i["state"] == "NOT_CHECKED"], "scope": doc["scope"]})
     return 0
 
 
@@ -1519,6 +1585,7 @@ def build_parser():
     s.add_argument("--quick", action="store_true", help="a quick check of the security-critical areas; records nothing")
     s.add_argument("--models", choices=settings.TIERS, help="model tier for this run (default: the project's setting)")
     s.add_argument("--recheck", help="comma-separated control IDs to re-examine; implies --changed and reassesses their domains")
+    s.add_argument("--agreed-usd", type=float, help="the cost the user agreed to (fix flow); over_agreed is true when the estimate exceeds it")
     s.add_argument("--changed", action="store_true",
                    help="reassess only the domains that changes since the last finalized run can affect; carry the rest forward")
     s.add_argument("--now")
@@ -1551,6 +1618,19 @@ def build_parser():
     s.add_argument("--now")
     s.set_defaults(func=cmd_launch_set)
 
+    bkp = sub.add_parser("backend", help="compare the hosted backend's settings with the repository (read-only; run by Claude)")
+    bksub = bkp.add_subparsers(dest="backend_command")
+    bksub.required = True
+    s = bksub.add_parser("plan", help="write the read-only queries and the one command that runs them; sends nothing")
+    s.add_argument("--root", required=True)
+    s.add_argument("--provider", default="supabase", help="backend provider: %s" % ", ".join(sorted(backend.PROVIDERS)))
+    s.add_argument("--now")
+    s.set_defaults(func=cmd_backend_plan)
+    s = bksub.add_parser("analyze", help="compare the saved answers with the repository and write backend-check.json")
+    s.add_argument("--root", required=True)
+    s.add_argument("--dir", required=True)
+    s.set_defaults(func=cmd_backend_analyze)
+
     lvp = sub.add_parser("live", help="check the deployed site with a few read-only requests (run by Claude, analyzed offline)")
     lvsub = lvp.add_subparsers(dest="live_command")
     lvsub.required = True
@@ -1563,6 +1643,12 @@ def build_parser():
     s.add_argument("--root", required=True)
     s.add_argument("--dir", required=True)
     s.set_defaults(func=cmd_live_analyze)
+
+    s = sub.add_parser("estimate", help="what re-checking the areas of these findings or controls would cost; starts nothing")
+    s.add_argument("--root", required=True)
+    s.add_argument("--ids", required=True, help="comma-separated FC- finding IDs and control IDs")
+    s.add_argument("--models", choices=settings.TIERS)
+    s.set_defaults(func=cmd_estimate)
 
     s = sub.add_parser("redecide", help="update the ship decision from your records when no file changed (no agents, no cost)")
     s.add_argument("--root", required=True)

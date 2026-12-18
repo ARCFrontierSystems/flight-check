@@ -1,6 +1,6 @@
 ---
 name: live
-description: Check the deployed website or API with a few read-only requests, after the user agrees: HTTPS, security headers, cookie settings, exposed files and debug pages, error pages, privacy and terms pages, and accessibility basics. Use when the user asks to check their live site, production site, or deployment.
+description: Check the deployed website or API with a few read-only requests, after the user agrees: HTTPS, security headers, cookie settings, exposed files and debug pages, error pages, privacy and terms pages, and accessibility basics. Use when the user asks to check their live site, production site, or deployment, for example "check my live site", "is my website set up right?", "check example.com", "is my production site secure?", or "did the deploy leave anything exposed?".
 argument-hint: "<https://your-site.example>"
 allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/flight_check.py live *)
 disallowed-tools: WebFetch, WebSearch, NotebookEdit, Skill, Agent

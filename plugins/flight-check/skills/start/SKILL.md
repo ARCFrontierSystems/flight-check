@@ -17,9 +17,10 @@ Run Flight Check's script only as a single plain command that starts exactly wit
      1. Type `/flight-check:audit` to check the project (or re-check what changed). It states its cost before it starts: typically $2–5 for a first check of a medium-sized project, less afterwards, because only what changed is re-checked. It asks first if the cost is over the user's limit ($5 unless changed). A first check usually ends "not ready yet", because some proof cannot come from code alone; Flight Check then lists exactly what to do.
      2. Say "fix it" when Flight Check offers, and Claude fixes what it can after asking once.
      3. Ask questions anytime, such as "what does my project still need?"
-     4. Optional: type `/flight-check:watch on` and Flight Check checks each file Claude edits for common mistakes, free, and reminds you of open items when you come back.
+     4. Before launch, ask "check my live site" to look at the deployed site, or "check my Supabase" to compare the hosted database's settings with the code. Both are read-only, free, and ask before doing anything.
+     5. Optional: type `/flight-check:watch on` and Flight Check checks each file Claude edits for common mistakes, free, and reminds you of open items when you come back.
    - **Cheaper options,** in one line: `/flight-check:audit --quick` is a spot check of the security-critical areas for well under a dollar or two.
-3. Do not start an audit yourself: only the user can, by typing the command, because it costs money.
+3. Do not start an audit from here: it costs money, so it starts only when the user types the command, or in the fix flow after the user agrees to a stated cost.
 
 <!-- BEGIN GENERATED: codex-host -->
 ## In OpenAI Codex, GitHub Copilot CLI, or Gemini CLI
